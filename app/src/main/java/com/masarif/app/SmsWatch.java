@@ -102,6 +102,22 @@ public class SmsWatch extends BroadcastReceiver {
         JSONObject kinds = cfg.optJSONObject("kinds");
         String kindLabel = kinds != null ? kinds.optString(kind, "") : "";
         String who = party(s);
+        // accounts mentioned by their number (as set on each account in the app)
+        java.util.List<String> accNames = new java.util.ArrayList<>();
+        JSONArray accs = cfg.optJSONArray("accs");
+        Matcher dm = Pattern.compile("(\\d{3,})").matcher(s);
+        while (accs != null && dm.find()) {
+            String n = dm.group(1);
+            for (int i = 0; i < accs.length(); i++) {
+                JSONObject ac = accs.optJSONObject(i);
+                JSONArray cs = ac == null ? null : ac.optJSONArray("c");
+                for (int j = 0; cs != null && j < cs.length(); j++) {
+                    String c = cs.optString(j, "");
+                    if (c.length() >= 3 && n.endsWith(c) && !accNames.contains(ac.optString("n"))) accNames.add(ac.optString("n"));
+                }
+            }
+        }
+        String accText = android.text.TextUtils.join(" → ", accNames);
 
         // a rule whose keyword appears in the message
         String lower = s.toLowerCase(Locale.ROOT);
@@ -123,6 +139,7 @@ public class SmsWatch extends BroadcastReceiver {
         String title = (in ? "⬇ " : "⬆ ") + amt + " EGP" + (kindLabel.isEmpty() ? "" : " · " + kindLabel);
         String text = who.isEmpty() ? (s.length() > 90 ? s.substring(0, 90) + "…" : s) : who;
         if (hit != null) text = cfg.optString("auto", ar ? "اتصنّفت" : "Sorted") + ": " + hit.optString("label") + (who.isEmpty() ? "" : " · " + who);
+        if (!accText.isEmpty()) text = text + " · " + accText;
 
         int nid = s.hashCode();
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
