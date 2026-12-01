@@ -808,7 +808,7 @@ function vHome(){const k=homeM||latestMonth(),cur=mkey(today()),T0=totals(),sp=m
   next7:()=>{const up=k===cur?events(k).filter(e=>e.d>=today()&&e.d<=addDays(today(),7)):[];return up.length?`<div class="card"><h2>${t('next7')}<button class="mini" data-sub2="upc">${t('upc')}</button></h2>${up.slice(0,5).map(e=>evRow(e,false)).join('')}</div>`:''},
   chart:()=>`<div class="card"><h2>${t('budVsExp')}<span class="seg mini-seg"><button class="${homeY?'':'on'}" data-hy="0">${t('monthW')}</button><button class="${homeY?'on':''}" data-hy="1">${t('yearW')}</button></span></h2>
    <p class="note" style="margin-top:0">${homeY?esc(k.slice(0,4)):mlabel(k)} · <i class="lg gb"></i>${t('budget')} <i class="lg"></i>${t('exp')}</p>${budChart(k,homeY)}</div>`,
-  sms:()=>window.Android&&window.Android.readSms?'':`<div class="btns" style="margin:0 0 14px"><button class="btn ghost" data-act="opensms">${t('fromSms')}</button></div>`,
+  sms:()=>hasPh()?'':`<div class="btns" style="margin:0 0 14px"><button class="btn ghost" data-act="opensms">${t('fromSms')}</button></div>`,
   recent:()=>{const r=allTx().filter(x=>mkey(x.d)===k).sort((a,b)=>b.d.localeCompare(a.d)||String(b.id).localeCompare(String(a.id))).slice(0,6);return r.length?`<div class="card"><h2>${t('recent')}<button class="mini" data-tab="hist">${t('all')}</button></h2>${r.map(txRow).join('')}</div>`:''}};
  return `${empty?`<div class="card"><h2>${t('welcome')}</h2><p class="note" style="margin:0 0 10px">${t('welcomeTxt')}</p><button class="btn" data-act="import">${t('importX')}</button></div>`:''}
  ${mhead('data-hm',mlabel(k))}
@@ -909,7 +909,7 @@ function vSettings(){const b=balances(),HL=homeLayout();const isA=!!window.Andro
  <div id="exbox"></div>
  <div class="btns" style="margin-top:14px"><button class="btn ghost sm" style="color:var(--acc2)" data-act="wipe">${t('wipe')}</button></div></div>`}
 
-function vMore(){const PH=!!(window.Android&&window.Android.readSms);if(PH&&sub==='sms')sub='crules';const m=[...(PH?[]:[['sms','smsSub']]),['crules',PH?'phSub':'crulesSub'],['upc','upcSub'],['worth','worthSub'],['card','cardSub'],['gam','gamSub'],['loans','loansSub'],['goals','goalsSub'],['gold','goldSub'],['recur','recurSub'],['cats','catsSub'],['reports','reportsSub'],['settings','settingsSub']];
+function vMore(){const PH=!!hasPh();if(PH&&sub==='sms')sub='crules';const m=[...(PH?[]:[['sms','smsSub']]),['crules',PH?'phSub':'crulesSub'],['upc','upcSub'],['worth','worthSub'],['card','cardSub'],['gam','gamSub'],['loans','loansSub'],['goals','goalsSub'],['gold','goldSub'],['recur','recurSub'],['cats','catsSub'],['reports','reportsSub'],['settings','settingsSub']];
  const V={review:vReview,crules:vCrules,sms:vSms,upc:vUpc,worth:vWorth,card:vCard,gam:vGam,loans:vLoans,goals:vGoals,gold:vGold,recur:vRecur,cats:vCats,reports:vReports,settings:vSettings};
  return `<div class="menu">${m.map(([k,s])=>`<button class="${sub===k?'on':''}" data-sub="${k}">${t(k)}<span>${t(s)}</span></button>`).join('')}</div>`+(V[sub]||vSettings)()}
 function vRecur(){const R=S.meta.recurring||[],sg=suggestions();
@@ -947,7 +947,7 @@ function drawForm(){const cats=catOrder(F.t),dets=F.t==='trf'?[]:(F.t==='exp'?su
  <div class="seg"><button class="${F.mode!=='ask'?'on':''}" data-fmode="auto">${t('auto')}</button><button class="${F.mode==='ask'?'on':''}" data-fmode="ask">${t('askMe')}</button></div>
  <div class="btns"><button class="btn acc" data-act="saverule">${t('save')}</button>${F._edit?`<button class="btn ghost" data-act="delrule" style="width:auto">${t('del')}</button>`:''}</div>`:
  `<div class="row2"><div><label class="f" for="fdt">${t('date')}</label><input class="in" type="date" id="fdt" value="${F.d}"></div><div><label class="f" for="fn">${t('note')}</label><input class="in" id="fn" value="${esc(F.note||'')}"></div></div>
- <div class="chips">${F._orig?'':`<button class="chip ${F._rep?'on':''}" data-act="rep">↻ ${t('repeat')}</button>`}${F.t==='exp'?`<button class="chip" data-act="split">✂ ${t('split')}</button>`:''}<button class="chip" data-act="receipt">📷 ${t('receipt')}</button>${F._orig||(window.Android&&window.Android.readSms)?'':`<button class="chip" data-act="opensms">${t('fromSms')}</button>`}</div>
+ <div class="chips">${F._orig?'':`<button class="chip ${F._rep?'on':''}" data-act="rep">↻ ${t('repeat')}</button>`}${F.t==='exp'?`<button class="chip" data-act="split">✂ ${t('split')}</button>`:''}<button class="chip" data-act="receipt">📷 ${t('receipt')}</button>${F._orig||hasPh()?'':`<button class="chip" data-act="opensms">${t('fromSms')}</button>`}</div>
  <div id="rcpt">${F._img&&F._img!=='-'?`<img class="thumb" src="${F._img}" data-act="viewimg" alt=""><button class="mini" data-act="delimg">${t('receiptDel')}</button>`:''}</div><input type="file" id="rcin" accept="image/*" hidden>
  <div class="btns"><button class="btn acc" data-act="savetx">${t('save')}</button>${F._orig?`<button class="btn ghost" data-act="deltx" style="width:auto">${t('del')}</button>`:''}</div>`}`);
  $('#sbox').scrollTop=0;if(!F._orig)$('#fa').focus({preventScroll:true});if(F._orig&&F._img===undefined&&F.img){idbGet(F.id).then(u=>{if(u&&F&&F.id){F._img=u;const r=$('#rcpt');if(r)r.innerHTML=`<img class="thumb" src="${u}" data-act="viewimg" alt=""><button class="mini" data-act="delimg">${t('receiptDel')}</button>`}})}}
@@ -1090,6 +1090,8 @@ function markSeen(h){const s=smsSeen();s.add(h);lss('mm_sms_seen',JSON.stringify
 // since: ms timestamp; mode 'manual' opens the review screen, 'auto' only flags on Home
 function phoneRead(since,mode){if(!phOK()){window.Android.smsAsk();return}PHMODE=mode||'manual';window.Android.readSms(String(since||0),500)}
 let PHMODE='manual';
+// phone SMS reading exists only in the full Android build (the lite build has no SMS permission)
+function hasPh(){try{return !!(window.Android&&window.Android.readSms&&(!window.Android.smsSupported||window.Android.smsSupported()))}catch(e){return false}}
 // classification rules: keywords -> category
 const crules=()=>S.meta.crules||(S.meta.crules=[]);
 const kwList=r=>String(r.kw||'').split(/[,،\n]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
@@ -1201,7 +1203,7 @@ function drawCr(){const r=CRF;const cats=r.t==='inc'?catOrder('inc'):catOrder('e
  <label class="chk"><input type="checkbox" id="cr_on" ${r.on!==false?'checked':''}> ${t('on')}</label>
  <div class="btns"><button class="btn acc" data-act="crsave">${t('save')}</button>${r._new?'':`<button class="btn ghost" style="width:auto" data-act="crdel">${t('del')}</button>`}</div>`)}
 function crRead(){const g=id=>$('#'+id);if(!CRF)return;if(g('cr_oth'))CRF.other=g('cr_oth').value;if(g('cr_kw'))CRF.kw=g('cr_kw').value;if(g('cr_det'))CRF.det=g('cr_det').value;if(g('cr_on'))CRF.on=g('cr_on').checked}
-function phCard(){if(!(window.Android&&window.Android.readSms))return '';return `<div class="card"><h2>${t('phTitle')}</h2><p class="note" style="margin-top:0">${t('phNote')}</p>
+function phCard(){if(!hasPh())return '';return `<div class="card"><h2>${t('phTitle')}</h2><p class="note" style="margin-top:0">${t('phNote')}</p>
  ${phOK()?`<div class="btns" style="margin-top:0"><button class="btn acc" data-act="phsince">${t('phSince')}</button></div>
  <div class="row2"><div><label class="f">${t('phDays')}</label><select class="in" id="phdays">${[7,30,60,90,180].map(d=>`<option value="${d}" ${d===PHDAYS?'selected':''}>${d} ${t('phDaysU')}</option>`).join('')}</select></div><div style="display:flex;align-items:flex-end"><button class="btn" data-act="phdays">${t('phRead')}</button></div></div>
  <label class="chk"><input type="checkbox" id="phauto" ${lsg('mm_sms_auto','1')==='1'?'checked':''}> ${t('phAuto')}</label>

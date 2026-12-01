@@ -350,6 +350,16 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** False in the lite build, which declares no SMS permission. */
+        @JavascriptInterface
+        public boolean smsSupported() {
+            try {
+                String[] req = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
+                if (req != null) for (String r : req) if (Manifest.permission.READ_SMS.equals(r)) return true;
+            } catch (Exception ignored) { }
+            return false;
+        }
+
         @JavascriptInterface
         public boolean smsGranted() {
             return checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED;
