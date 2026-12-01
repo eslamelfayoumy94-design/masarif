@@ -46,7 +46,8 @@ import java.util.Locale;
  * saving files, and backup/restore to a file the user picks in Google Drive.
  */
 public class MainActivity extends Activity {
-    private static final int PICK_FILE = 1, VOICE = 2, CREATE_BACKUP = 3, OPEN_BACKUP = 4, REQ_SMS = 10;
+    private static final int PICK_FILE = 1, VOICE = 2, CREATE_BACKUP = 3, OPEN_BACKUP = 4, REQ_SMS = 10, AUTH = 21;
+    private boolean wantAdd = false;
     private boolean pageReady = false;
     private static java.lang.ref.WeakReference<MainActivity> live;
 
@@ -66,6 +67,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         prefs = getSharedPreferences("masarif", MODE_PRIVATE);
         live = new java.lang.ref.WeakReference<>(this);
+        wantAdd = getIntent() != null && getIntent().getBooleanExtra("add", false);
         Remind.schedule(this);
         web = new WebView(this);
         setContentView(web);
@@ -84,6 +86,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
                 view.evaluateJavascript("window.onAndroidResume&&window.onAndroidResume()", null);
+                if (wantAdd) { wantAdd = false; view.postDelayed(() -> toPage("add", "1"), 900); }
             }
 
             @Override
@@ -115,6 +118,16 @@ public class MainActivity extends Activity {
 
         if (state != null) web.restoreState(state);
         else web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** The widget's "+" while the app is already open. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("add", false)) {
+            if (pageReady) web.postDelayed(() -> toPage("add", "1"), 300); else wantAdd = true;
+        }
     }
 
     /** Each time the app comes back to the front, the page may read new bank messages. */
@@ -193,6 +206,10 @@ public class MainActivity extends Activity {
                 fileCallback.onReceiveValue(uri == null ? null : new Uri[]{uri});
                 fileCallback = null;
             }
+            return;
+        }
+        if (requestCode == AUTH) {
+            toPage("auth", resultCode == RESULT_OK ? "1" : "0");
             return;
         }
         if (requestCode == VOICE) {
@@ -408,6 +425,49 @@ public class MainActivity extends Activity {
             }
             Remind.schedule(MainActivity.this);
             Remind.check(MainActivity.this);
+        }
+
+        /** An immediate notification (budget alerts). */
+        @JavascriptInterface
+        public void notifyNow(String id, String title, String text) {
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(Remind.CH) == null)
+                nm.createNotificationChannel(new android.app.NotificationChannel(Remind.CH, "Reminders · التنبيهات", android.app.NotificationManager.IMPORTANCE_HIGH));
+            int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(MainActivity.this, id.hashCode(),
+                    new Intent(MainActivity.this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP), flags);
+            android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26
+                    ? new android.app.Notification.Builder(MainActivity.this, Remind.CH) : new android.app.Notification.Builder(MainActivity.this);
+            nb.setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text).setContentIntent(pi).setAutoCancel(true);
+            nm.notify(id.hashCode(), nb.build());
+        }
+
+        /** Numbers shown by the home screen widget. */
+        @JavascriptInterface
+        public void setWidget(String json) {
+            prefs.edit().putString("widget", json).apply();
+            Widget.refresh(MainActivity.this);
+        }
+
+        /** The phone's own lock screen (fingerprint / PIN / pattern) to unlock the app. */
+        @JavascriptInterface
+        public void deviceAuth(String title) {
+            runOnUiThread(() -> {
+                android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+                Intent i = (km != null && km.isDeviceSecure()) ? km.createConfirmDeviceCredentialIntent(title, "") : null;
+                if (i == null) { toPage("auth", "0"); return; }
+                try { startActivityForResult(i, AUTH); } catch (Exception e) { toPage("auth", "0"); }
+            });
+        }
+
+        /** Reads the Google Drive backup file chosen for auto backup (to spot a newer copy from another phone). */
+        @JavascriptInterface
+        public void readBackup() {
+            String t = prefs.getString("target", null);
+            if (t == null) return;
+            new Thread(() -> {
+                try { toPage("drive", readFrom(Uri.parse(t))); } catch (Exception ignored) { }
+            }).start();
         }
 
         /** Choices made on notification buttons since the last call; cleared once read. */

@@ -73,6 +73,8 @@ public class SmsWatch extends BroadcastReceiver {
             if (BAL.matcher(before).find()) continue;
             return m.group(1) != null ? m.group(1) : m.group(2);
         }
+        Matcher f = Pattern.compile("(USD|US\\$|EUR|SAR|AED|GBP|\\$|€)\\s*([\\d,]+(?:\\.\\d+)?)|([\\d,]+(?:\\.\\d+)?)\\s*(USD|EUR|SAR|AED|GBP)\\b", Pattern.CASE_INSENSITIVE).matcher(s);
+        if (f.find()) return f.group(2) != null ? f.group(1) + " " + f.group(2) : f.group(4) + " " + f.group(3);
         return null;
     }
 
@@ -136,7 +138,7 @@ public class SmsWatch extends BroadcastReceiver {
             }
         }
 
-        String title = (in ? "⬇ " : "⬆ ") + amt + " EGP" + (kindLabel.isEmpty() ? "" : " · " + kindLabel);
+        String title = (in ? "⬇ " : "⬆ ") + amt + (amt.matches("^[\\d,.]+$") ? " EGP" : "") + (kindLabel.isEmpty() ? "" : " · " + kindLabel);
         String text = who.isEmpty() ? (s.length() > 90 ? s.substring(0, 90) + "…" : s) : who;
         if (hit != null) text = cfg.optString("auto", ar ? "اتصنّفت" : "Sorted") + ": " + hit.optString("label") + (who.isEmpty() ? "" : " · " + who);
         if (!accText.isEmpty()) text = text + " · " + accText;
