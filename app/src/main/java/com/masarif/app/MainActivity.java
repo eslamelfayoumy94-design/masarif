@@ -48,6 +48,13 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final int PICK_FILE = 1, VOICE = 2, CREATE_BACKUP = 3, OPEN_BACKUP = 4, REQ_SMS = 10;
     private boolean pageReady = false;
+    private static java.lang.ref.WeakReference<MainActivity> live;
+
+    /** Lets the SMS receiver tell an open app to pick up new messages and notification choices now. */
+    static void ping() {
+        MainActivity a = live == null ? null : live.get();
+        if (a != null && a.pageReady) a.runOnUiThread(() -> a.web.evaluateJavascript("window.onAndroidResume&&window.onAndroidResume()", null));
+    }
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private String pendingBackup;
@@ -58,6 +65,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("masarif", MODE_PRIVATE);
+        live = new java.lang.ref.WeakReference<>(this);
         web = new WebView(this);
         setContentView(web);
 
@@ -333,7 +341,13 @@ public class MainActivity extends Activity {
         public void smsAsk() {
             runOnUiThread(() -> {
                 if (smsGranted()) toPage("smsperm", "1");
-                else requestPermissions(new String[]{Manifest.permission.READ_SMS}, REQ_SMS);
+                else {
+                    java.util.List<String> ask = new java.util.ArrayList<>();
+                    ask.add(Manifest.permission.READ_SMS);
+                    ask.add(Manifest.permission.RECEIVE_SMS);
+                    if (Build.VERSION.SDK_INT >= 33) ask.add("android.permission.POST_NOTIFICATIONS");
+                    requestPermissions(ask.toArray(new String[0]), REQ_SMS);
+                }
             });
         }
 
@@ -374,6 +388,20 @@ public class MainActivity extends Activity {
                 }
                 toPage("sms", arr.toString());
             }).start();
+        }
+
+        /** Rules, top categories and labels the SMS receiver uses for its notifications. */
+        @JavascriptInterface
+        public void setRules(String json) {
+            prefs.edit().putString("rules", json).apply();
+        }
+
+        /** Choices made on notification buttons since the last call; cleared once read. */
+        @JavascriptInterface
+        public String takeDecisions() {
+            String q = prefs.getString("decisions", "[]");
+            prefs.edit().putString("decisions", "[]").apply();
+            return q;
         }
 
         @JavascriptInterface

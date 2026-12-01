@@ -171,6 +171,13 @@ textarea.in{min-height:120px;padding:10px;font-size:13px}
 .li .d span{font-size:13px;color:var(--mute)}
 .mini{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-height:38px;min-width:38px;padding:0 10px;font-size:14px}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
+.rvi{border-top:1px solid var(--line);padding:12px 0 10px}.rvi:first-of-type{border-top:0}
+.rvt{display:flex;align-items:center;gap:10px}.rvt .ic{width:42px;height:42px;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+.rvt .d{flex:1;min-width:0}.rvt .d b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rvt .d span{font-size:13px;color:var(--mute)}
+.rvt .amt{text-align:end;flex:none}.rv .rvt .amt b{display:block;font-size:18px;font-weight:800;color:var(--ink)}.rv .rvt .amt b.gain-t{color:var(--gain,#1a6fd1)}.rvt .amt span{font-size:12px;color:var(--mute)}
+.btn.ghost[data-act=sortskip]{white-space:nowrap}
+.rvb{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}.rvb .note{margin:0;font-size:13px}
+.gd.lg{width:12px;height:12px;margin-inline-end:10px}
 </style>
 </head>
 <body>
@@ -226,7 +233,7 @@ debts:'الديون',worthNote:'صافي الثروة = المتاح للصرف 
 remain:'المتبقي من دخل الشهر',spentOfInc:'من الدخل اتصرف',noIncM:'مفيش دخل متسجّل الشهر ده',addSalary:'تسجيل مرتب',usd:'المبلغ بالدولار',rate:'سعر الصرف',
 yearTotal:'إجمالي الدخل السنوي',salTotal:'إجمالي المرتبات',salAvg:'متوسط المرتب الشهري',rateAvg:'متوسط سعر الصرف',expTotal:'إجمالي المصروف السنوي',expAvg:'متوسط المصروف الشهري',
 monthly:'شهر بشهر',salary:'المرتب',otherInc:'دخل آخر',received:'اتقبض',allTime:'كل الفترة',allInc:'إجمالي الدخل كله',allSal:'متوسط المرتب لكل الفترة',keptPct:'نسبة صافي ما تملك من إجمالي دخلك',noInc:'مفيش دخل متسجّل في السنة دي',
-genericNote:'بياناتك محفوظة على الجهاز ده بس. اعمل نسخة احتياطية كل فترة من الإعدادات.',reading:'بيقرا الملف…',xBad:'مش قادر أقرا ملف الإكسل ده',stop:'إيقاف',on:'شغّال',off:'متوقف',gdTitle:'النسخ الاحتياطي على جوجل درايف',gdNote:'من الشاشة اللي هتفتح اختار جوجل درايف (بحساب الجيميل اللي على الموبايل) واحفظ الملف. بعد كده التطبيق بيحدّث الملف ده لوحده بعد كل تعديل. على أي موبايل تاني: نزّل التطبيق واضغط استرجاع واختار نفس الملف.',gdSave:'حفظ على درايف',gdRestore:'استرجاع من درايف',gdOn:'النسخ التلقائي شغّال على الملف:',gdLast:'آخر نسخة:',gdOff:'النسخ التلقائي مش متفعّل لسه',gdOk:'اتحفظت النسخة على درايف',gdErr:'حصلت مشكلة في النسخ',gdStop:'إيقاف النسخ التلقائي',phTitle:'رسائل الموبايل',phNote:'التطبيق بيقرا رسائل البنك وفودافون كاش من الموبايل، ويطلّع منها المبلغ والحساب والتاجر ونوع العملية، وانت تراجع وتسجّل. الرسائل التانية بيتجاهلها، ومفيش أي رسالة بتطلع برا الموبايل.',phRead:'اقرا رسائل البنك',phAllow:'اسمح بقراءة الرسائل',phDays:'من آخر',phDaysU:'يوم',phSince:'الجديد من آخر قراءة',phNone:'مفيش رسائل بنك جديدة',phFound:'رسائل بنك جديدة',phDenied:'الموبايل رفض إذن قراءة الرسائل. افتح إعدادات التطبيق، واضغط النقط التلاتة فوق واختار «السماح بالإعدادات المقيّدة»، وبعدين من الأذونات فعّل «الرسائل».',phSettings:'افتح إعدادات التطبيق',phAuto:'اقرا الجديد لوحده كل ما أفتح التطبيق',phLast:'آخر قراءة:',phNew:'رسائل بنك جديدة محتاجة مراجعة'},
+genericNote:'بياناتك محفوظة على الجهاز ده بس. اعمل نسخة احتياطية كل فترة من الإعدادات.',reading:'بيقرا الملف…',xBad:'مش قادر أقرا ملف الإكسل ده',stop:'إيقاف',on:'شغّال',off:'متوقف',gdTitle:'النسخ الاحتياطي على جوجل درايف',gdNote:'من الشاشة اللي هتفتح اختار جوجل درايف (بحساب الجيميل اللي على الموبايل) واحفظ الملف. بعد كده التطبيق بيحدّث الملف ده لوحده بعد كل تعديل. على أي موبايل تاني: نزّل التطبيق واضغط استرجاع واختار نفس الملف.',gdSave:'حفظ على درايف',gdRestore:'استرجاع من درايف',gdOn:'النسخ التلقائي شغّال على الملف:',gdLast:'آخر نسخة:',gdOff:'النسخ التلقائي مش متفعّل لسه',gdOk:'اتحفظت النسخة على درايف',gdErr:'حصلت مشكلة في النسخ',gdStop:'إيقاف النسخ التلقائي',phTitle:'رسائل الموبايل',phNote:'التطبيق بيقرا رسائل البنك وفودافون كاش من الموبايل، ويطلّع منها المبلغ والحساب والتاجر ونوع العملية، وانت تراجع وتسجّل. الرسائل التانية بيتجاهلها، ومفيش أي رسالة بتطلع برا الموبايل.',phRead:'اقرا رسائل البنك',phAllow:'اسمح بقراءة الرسائل',phDays:'من آخر',phDaysU:'يوم',phSince:'الجديد من آخر قراءة',phNone:'مفيش رسائل بنك جديدة',phFound:'رسائل بنك جديدة',phDenied:'الموبايل رفض إذن قراءة الرسائل. افتح إعدادات التطبيق، واضغط النقط التلاتة فوق واختار «السماح بالإعدادات المقيّدة»، وبعدين من الأذونات فعّل «الرسائل».',phSettings:'افتح إعدادات التطبيق',phAuto:'اقرا الجديد لوحده كل ما أفتح التطبيق',phLast:'آخر قراءة:',phNew:'رسائل بنك جديدة محتاجة مراجعة',crules:'قواعد التصنيف',crulesSub:'تصنيف الرسايل تلقائي',crNote:'لما رسالة البنك تذكر أي كلمة من دول، المعاملة بتتصنّف لوحدها وتتسجل من غير ما تسألك. افصل بين الكلمات بفاصلة، زي: uber, didi',crAdd:'أضف قاعدة',crEdit:'تعديل القاعدة',crKw:'لما الرسالة تقول',crKwPh:'uber, didi',crTo:'حطها دايمًا في',crSkip:'مش معاملة (تجاهلها)',crNone:'مفيش قواعد لسه',crCount:'معاملة',crSug:'تجار اتعلمهم التطبيق',crSugNote:'دول تجار صنّفتهم قبل كده. حوّل أي واحد لقاعدة عشان يتسجل لوحده.',crApplied:'اتطبقت على رسايل تانية:',h_review:'محتاجة ترتيب',rvTitle:'محتاجة ترتيب',rvNote:'دوس على كل واحدة وقول الفلوس راحت فين. المعاملات اللي ليها قاعدة بتتسجل لوحدها.',rvOut:'فلوس خارجة',rvIn:'فلوس داخلة',rvWhere:'راحت فين؟',rvFrom:'جت منين؟',rvAll:'عرض الكل',rvAuto:'اتسجل تلقائي:',rvLeft:'محتاجة ترتيب:',sortTitle:'رتّب المعاملة',skipT:'مش معاملة',alwaysRule:'طبّق دايمًا على أي رسالة فيها',kPurchase:'شراء',kAtm:'سحب من الصراف',kTrf:'تحويل',kDep:'إيداع',kOther:'معاملة بنكية',notifs:'الإشعارات',notifNote:'مع كل رسالة بنك توصل، هيظهرلك إشعار فيه المبلغ واقتراح للفئة. تقدر تختار من الإشعار على طول.'},
 en:{app:'My Money',home:'Home',hist:'History',budget:'Budget',more:'More',add:'Add',
 net:'Net worth',inhand:'Cash in hand',monthSpent:'Spent this month',monthInc:'Income this month',
 debit:'Bank 1',bank2:'Bank 2',bank3:'Bank 3',cash:'Cash',vf:'Vodafone Cash',home_b:'Home balance',credit:'Credit card',
@@ -262,7 +269,7 @@ debts:'Debts',worthNote:'Net worth = available to spend + gold + gam3iyas + mone
 remain:"Left from this month's income",spentOfInc:'of income spent',noIncM:'No income recorded this month',addSalary:'Record salary',usd:'Amount in USD',rate:'Exchange rate',
 yearTotal:'Total income this year',salTotal:'Total salary',salAvg:'Average monthly salary',rateAvg:'Average exchange rate',expTotal:'Total spending this year',expAvg:'Average monthly spending',
 monthly:'Month by month',salary:'Salary',otherInc:'Other income',received:'Received',allTime:'All time',allInc:'Total income ever',allSal:'Average salary, all time',keptPct:'Net worth as a share of all income',noInc:'No income recorded this year',
-genericNote:'Your data is saved on this device only. Export a backup from Settings now and then.',reading:'Reading file…',xBad:"Couldn't read this Excel file",stop:'Pause',on:'Active',off:'Paused',gdTitle:'Google Drive backup',gdNote:'In the screen that opens, choose Google Drive (the Gmail account on this phone) and save. The app then updates that file by itself after every change. On another phone: install the app, tap Restore and pick the same file.',gdSave:'Save to Google Drive',gdRestore:'Restore from Google Drive',gdOn:'Auto backup is on, file:',gdLast:'Last backup:',gdOff:'Auto backup is not set up yet',gdOk:'Backup saved to Drive',gdErr:'Backup problem',gdStop:'Stop auto backup',phTitle:'Phone messages',phNote:'The app reads bank and Vodafone Cash messages on this phone and picks out the amount, account, merchant and type, for you to review and record. Other messages are ignored, and nothing leaves the phone.',phRead:'Read bank messages',phAllow:'Allow reading messages',phDays:'Last',phDaysU:'days',phSince:'New since last read',phNone:'No new bank messages',phFound:'New bank messages',phDenied:'The phone denied the SMS permission. Open the app settings, tap the three dots at the top, choose "Allow restricted settings", then turn on SMS under Permissions.',phSettings:'Open app settings',phAuto:'Read new messages each time I open the app',phLast:'Last read:',phNew:'New bank messages to review'}};
+genericNote:'Your data is saved on this device only. Export a backup from Settings now and then.',reading:'Reading file…',xBad:"Couldn't read this Excel file",stop:'Pause',on:'Active',off:'Paused',gdTitle:'Google Drive backup',gdNote:'In the screen that opens, choose Google Drive (the Gmail account on this phone) and save. The app then updates that file by itself after every change. On another phone: install the app, tap Restore and pick the same file.',gdSave:'Save to Google Drive',gdRestore:'Restore from Google Drive',gdOn:'Auto backup is on, file:',gdLast:'Last backup:',gdOff:'Auto backup is not set up yet',gdOk:'Backup saved to Drive',gdErr:'Backup problem',gdStop:'Stop auto backup',phTitle:'Phone messages',phNote:'The app reads bank and Vodafone Cash messages on this phone and picks out the amount, account, merchant and type, for you to review and record. Other messages are ignored, and nothing leaves the phone.',phRead:'Read bank messages',phAllow:'Allow reading messages',phDays:'Last',phDaysU:'days',phSince:'New since last read',phNone:'No new bank messages',phFound:'New bank messages',phDenied:'The phone denied the SMS permission. Open the app settings, tap the three dots at the top, choose "Allow restricted settings", then turn on SMS under Permissions.',phSettings:'Open app settings',phAuto:'Read new messages each time I open the app',phLast:'Last read:',phNew:'New bank messages to review',crules:'Sorting rules',crulesSub:'Auto-sort messages',crNote:'When a bank message mentions any of these words, the transaction is sorted and recorded without asking. Separate words with commas, e.g. uber, didi',crAdd:'Add rule',crEdit:'Edit rule',crKw:'When the message says',crKwPh:'uber, didi',crTo:'Always put it in',crSkip:'Not a transaction (ignore)',crNone:'No rules yet',crCount:'transactions',crSug:'Merchants the app learned',crSugNote:'Merchants you sorted before. Turn any of them into a rule so it records by itself.',crApplied:'Applied to other messages:',h_review:'Needs sorting',rvTitle:'Needs sorting',rvNote:'Tap each one and say where the money went. Transactions with a rule are recorded by themselves.',rvOut:'Money out',rvIn:'Money in',rvWhere:'Where did it go?',rvFrom:'Where from?',rvAll:'Show all',rvAuto:'Recorded automatically:',rvLeft:'Needs sorting:',sortTitle:'Sort transaction',skipT:'Not a transaction',alwaysRule:'Always apply to any message that mentions',kPurchase:'Purchase',kAtm:'ATM withdrawal',kTrf:'Transfer',kDep:'Deposit',kOther:'Bank transaction',notifs:'Notifications',notifNote:'Each bank message that arrives shows a notification with the amount and a suggested category. You can pick right from the notification.'}};
 const CAT={Personal:['شخصي','Personal'],Home:['البيت','Home'],Bills:['فواتير','Bills'],Rent:['إيجار','Rent'],'Aya Expense':['مصروف آية','Aya'],'Anas Expense':['مصروف أنس','Anas'],
 Medical:['علاج','Medical'],'Dining Out':['أكل بره','Dining out'],'Mobile bill':['فاتورة الموبايل','Mobile bill'],Education:['تعليم','Education'],Entertainment:['ترفيه','Entertainment'],
 Work:['شغل','Work'],Gift:['هدايا','Gifts'],Zakat:['زكاة وصدقة','Zakat'],'2est':['أقساط','Installments'],'3ed Feter':['عيد الفطر','Eid al-Fitr'],'3ed Ad7ha':['عيد الأضحى','Eid al-Adha'],
@@ -454,12 +461,11 @@ function alerts(){const out=[],td=today(),k=mkey(td),sp=grpSpend(k);
  for(const g of S.meta.groups||[]){const b=gBud(g,k),s=sp[g.id]||0;if(b&&s/b>=.8)out.push({lvl:s>b?'r':'y',txt:`${esc(cn(g.id))}: ${fmt(s/b*100)}% ${t('ofBudget')}`,at:'data-tab="budget"'})}
  for(const c of credits()){const ci=cardInfo(c),dd=diffDays(td,ci.due);if(ci.bill>0&&dd<=3)out.push({lvl:'r',txt:`${an(c.id)} · ${t('billDue')} ${money(ci.bill)} · ${esc(dlabel(ci.due))}`,at:`data-paybill="${esc(c.id)}"`})}
  for(const g of gams()){const gi=gInfo(g);const m=gi.unpaid.find(x=>x<=k);if(m){const d=ruleDate({day:g.payDay||1},m);if(d<=addDays(td,3))out.push({lvl:d<td?'r':'y',txt:`${an(g.id)} · ${t('payGam')} ${money(+g.monthly||0)} · ${esc(dlabel(d))}`,at:`data-gpay="${esc(g.id)}" data-gm="${esc(m)}"`})}}
- {const n=SM.filter(x=>x.ph&&!x.bad).length;if(n)out.push({lvl:'y',txt:`${t('phNew')}: ${n}`,at:'data-sub2="sms"'})}
  for(const l of S.meta.loans||[])if(l.due&&diffDays(td,l.due)<=3)out.push({lvl:l.due<td?'r':'y',txt:`${esc(l.who)} · ${l.dir==='owe'?t('owe'):t('lent')} ${money(l.a)} · ${esc(dlabel(l.due))}`,at:'data-sub2="loans"'});
  return out}
 // home layout
-const HOMESEC=['alerts','quick','month','accounts','credit','gam','loans','due','next7','chart','sms','recent'];
-function homeLayout(){const L0=(S.meta.home||[]).filter(x=>HOMESEC.includes(x.id));for(const id of HOMESEC)if(!L0.some(x=>x.id===id))L0.push({id,on:true});return L0}
+const HOMESEC=['review','alerts','quick','month','accounts','credit','gam','loans','due','next7','chart','sms','recent'];
+function homeLayout(){const L0=(S.meta.home||[]).filter(x=>HOMESEC.includes(x.id));if(!L0.some(x=>x.id==='review'))L0.unshift({id:'review',on:true});for(const id of HOMESEC)if(!L0.some(x=>x.id===id))L0.push({id,on:true});return L0}
 let hOpen=new Set();
 // month review
 function reviewHtml(k){const p=shift(k,-1),inc=monthSum(k,'inc'),exp=monthSum(k,'exp'),pe=monthSum(p,'exp'),gs=Object.entries(grpSpend(k)).sort((a,b)=>b[1]-a[1]).slice(0,3);
@@ -545,7 +551,7 @@ const ico={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ico[k]}</svg>`;
 function renderTabs(){$('#tabs').innerHTML=['home','hist','add','inc','budget','more'].map(k=>k==='add'?`<button class="fab" data-tab="add" aria-label="${t('add')}">${svg('add')}</button>`:`<button data-tab="${k}" class="${view===k?'on':''}">${svg(k)}<span>${t(k==='inc'?'incomeT':k)}</span></button>`).join('')}
 function setLang(l){L=l;try{localStorage.setItem('mm_lang',l)}catch(e){}document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';document.title=t('app');render();if($('#sheet').classList.contains('open'))closeSheet()}
-function render(){$('#ttl').textContent=t('app');$('#eye').innerHTML=svg(HIDE?'eyeoff':'eye');$('#eye').setAttribute('aria-label',t('hideNums'));$('#undoBtn').textContent=t('undo');$('#lang').textContent=L==='ar'?'EN':'ع';setSync(mode==='cloud'?'cloud':ready?'local':'loading');renderTabs();
+function render(){if(PLOADED)savePending();if(SYNCL&&SYNCL!==L)syncNative();$('#ttl').textContent=t('app');$('#eye').innerHTML=svg(HIDE?'eyeoff':'eye');$('#eye').setAttribute('aria-label',t('hideNums'));$('#undoBtn').textContent=t('undo');$('#lang').textContent=L==='ar'?'EN':'ع';setSync(mode==='cloud'?'cloud':ready?'local':'loading');renderTabs();
  $('#main').innerHTML=view==='home'?vHome():view==='hist'?vHist():view==='inc'?vIncome():view==='budget'?vBudget():vMore()}
 const toast=m=>{const e=$('#toast');e.textContent=m;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1600)};
 
@@ -711,6 +717,7 @@ function vHome(){const k=homeM||latestMonth(),cur=mkey(today()),T0=totals(),sp=m
  const proj=k===cur&&sp?sp/(+today().slice(8))*dim(k):0;
  const fold=(id,title,right,body)=>{const o=hOpen.has(id);return `<div class="card fold"><button class="gh" data-hopen="${id}"><span class="d"><b>${title}</b></span><span>${right}</span><span class="chev">${o?'▴':'▾'}</span></button>${o?body:''}</div>`};
  const S2={
+  review:()=>reviewHtml(5),
   alerts:()=>{const A=k===cur?alerts():[];return A.length?`<div class="alerts">${A.map(a=>`<button class="al ${a.lvl}" ${a.at}>${a.txt}</button>`).join('')}</div>`:''},
   quick:()=>{const Q=quickList();return Q.length||DICT?`<div class="card"><h2>${t('quickAdd')}${DICT?`<button class="mini mic" data-act="voice" aria-label="${t('voice')}">${svg('mic')} ${t('voice')}</button>`:''}</h2><div class="quick">${Q.map((o,i)=>`<button class="qb" data-quick="${i}"><i class="gd" style="background:${gColor(o.cat)}"></i><b>${esc(o.det)}</b><span>${money(o.last.a)}</span></button>`).join('')}</div></div>`:''},
   month:()=>`<div class="grid3">${stat(t('monthInc'),money(inc))}${stat(t('monthSpent'),money(sp))}${stat(t('left'),money(inc-sp),inc-sp<0?'over-t':'')}</div>
@@ -821,8 +828,8 @@ function vSettings(){const b=balances(),HL=homeLayout();
  <div id="exbox"></div>
  <div class="btns" style="margin-top:14px"><button class="btn ghost sm" style="color:var(--acc2)" data-act="wipe">${t('wipe')}</button></div></div>`}
 
-function vMore(){const m=[['sms','smsSub'],['upc','upcSub'],['worth','worthSub'],['card','cardSub'],['gam','gamSub'],['loans','loansSub'],['goals','goalsSub'],['gold','goldSub'],['recur','recurSub'],['cats','catsSub'],['reports','reportsSub'],['settings','settingsSub']];
- const V={sms:vSms,upc:vUpc,worth:vWorth,card:vCard,gam:vGam,loans:vLoans,goals:vGoals,gold:vGold,recur:vRecur,cats:vCats,reports:vReports,settings:vSettings};
+function vMore(){const m=[['sms','smsSub'],['crules','crulesSub'],['upc','upcSub'],['worth','worthSub'],['card','cardSub'],['gam','gamSub'],['loans','loansSub'],['goals','goalsSub'],['gold','goldSub'],['recur','recurSub'],['cats','catsSub'],['reports','reportsSub'],['settings','settingsSub']];
+ const V={review:vReview,crules:vCrules,sms:vSms,upc:vUpc,worth:vWorth,card:vCard,gam:vGam,loans:vLoans,goals:vGoals,gold:vGold,recur:vRecur,cats:vCats,reports:vReports,settings:vSettings};
  return `<div class="menu">${m.map(([k,s])=>`<button class="${sub===k?'on':''}" data-sub="${k}">${t(k)}<span>${t(s)}</span></button>`).join('')}</div>`+(V[sub]||vSettings)()}
 function vRecur(){const R=S.meta.recurring||[],sg=suggestions();
  return `<div class="card"><h2>${t('recur')}<button class="mini" data-act="addrule">+ ${t('newRule')}</button></h2>
@@ -922,12 +929,19 @@ function parseSms(raw){const s=raw.replace(/\s+/g,' ').trim();const o={raw:s,h:h
  const bal=s.match(/(?:رصيدكم الحال[يى]|رصيدك الحال[يى]|الرصيد الحال[يى]|المتاح|balance is|available balance(?: is)?)\s*:?\s*(?:EGP|LE)?\s*([\d,]+(?:\.\d+)?)/i);if(bal)o.bal=num(bal[1]);
  o.limit=/limit/i.test(s);
  const exp=/خصم|charged|debited|purchase|شراء|سحب|withdraw|paid|دفع|تم سداد/i.test(s),inc=/إضافة|اضافة|إيداع|ايداع|credited|received|deposit|وارد|استلام/i.test(s);
- o.t=exp?'exp':inc?'inc':'exp';
+ o.trf=/تحويل|transfer|\bipn\b|instapay|انستا ?باي|حوال[ةه]/i.test(s);
+ o.t=exp?'exp':inc?'inc':'exp';if(o.trf&&!exp&&!inc&&/(?:to|إلى|الى|لصالح)\s/i.test(s))o.t='exp';
+ o.dir=o.t==='inc'?'in':'out';
  const k=s.match(/(?:\*|card\s*(?:no\.?\s*)?|ending\s*(?:in\s*)?|رقم\s*|حساب(?:ك|كم)?\s+(?:رقم\s*)?)(\d{4,})/i);if(k)o.key=k[1].slice(-4);
  o.credit=/credit|covered card|ائتمان/i.test(s);
  let mer='';const en=s.match(/\bat\s+(.+?)(?:,|\s+on\s+\d|\.\s)/i),ar=s.match(/عند\s*(.+?)\s*(?:يوم|في |فى |بتاريخ|الساعة)/),fr=o.t==='inc'&&s.match(/من\s+(?!بطاق|حساب)(.+?)\s+(?:رقم مرجعي|يوم|في |فى |بتاريخ)/);
- mer=(en&&en[1])||(ar&&ar[1])||(fr&&fr[1])||'';o.mer=mer.replace(/\s+/g,' ').trim().slice(0,40);
- o.atm=o.t==="exp"&&/atm|صراف/i.test(s);
+ const STOP='(?=\\s*(?:,|\\.\\s|\\.$|\\bon\\b|\\bref|يوم|في |فى |بتاريخ|رقم|الساعة|بمبلغ|$))';
+ const to_=s.match(new RegExp('(?:\\bto\\b|إلى|الى|لصالح|للمستفيد|beneficiary)\\s*:?\\s*([A-Za-z\\u0600-\\u06FF][A-Za-z\\u0600-\\u06FF .\'&-]{1,40}?)'+STOP,'i'));
+ const fm_=s.match(new RegExp('(?:\\bfrom\\b|من)\\s+(?!بطاق|حساب|card|account|your)([A-Za-z\\u0600-\\u06FF][A-Za-z\\u0600-\\u06FF .\'&-]{1,40}?)'+STOP,'i'));
+ mer=(en&&en[1])||(ar&&ar[1])||(fr&&fr[1])||(o.dir==='out'&&to_&&to_[1])||(o.dir==='in'&&fm_&&fm_[1])||'';
+ mer=mer.replace(/\s+/g,' ').trim();if(/^(?:your|you|حسابك|بطاقتك|account|card)\b/i.test(mer)||/^\d+$/.test(mer))mer='';o.mer=mer.slice(0,40);
+ o.atm=o.t==="exp"&&/atm|صراف|سحب نقدي|cash withdrawal/i.test(s);
+ o.kind=o.atm?'atm':o.trf?'trf':o.t==='inc'?'dep':(o.mer||/purchase|شراء|charged/i.test(s))?'purchase':'other';
  let d=null;const d1=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
  if(d1){const y=d1[3].length===2?2000+ +d1[3]:+d1[3];d=[y,+d1[2],+d1[1]]}else{const d2=s.match(/(?:يوم|on)\s*(\d{1,2})-(\d{1,2})(?:-(\d{2,4}))?/i);if(d2){let a=+d2[1],b=+d2[2];let mo=a,da=b;if(a>12){mo=b;da=a}const ty=+today().slice(0,4);d=[d2[3]?(d2[3].length===2?2000+ +d2[3]:+d2[3]):ty,mo,da];const ds=d[0]+'-'+String(d[1]).padStart(2,'0')+'-'+String(d[2]).padStart(2,'0');if(!d2[3]&&ds>today())d[0]--}}
  o.d=d&&d[1]>=1&&d[1]<=12&&d[2]>=1&&d[2]<=31?d[0]+'-'+String(d[1]).padStart(2,'0')+'-'+String(d[2]).padStart(2,'0'):today();
@@ -937,7 +951,8 @@ function guessAcc(o){const map=S.meta.smsAcc||{};if(o.key&&map[o.key])return map
  if(o.bank==='vf')return 'vf';if(o.credit||o.limit)return 'credit';
  if(o.bank){const a=S.meta.accounts.find(x=>x.name&&x.name.toLowerCase().includes(o.bank.toLowerCase()));if(a)return a.id}return 'debit'}
 function suggest(o){const r={t:o.t,acc:guessAcc(o),to:'cash',cat:o.t==='inc'?'Other income':'Other',det:o.mer||'',who:'me'};
- if(o.atm){r.t='trf';r.to='cash';r.det='';return r}
+ const cr=ruleMatch(o.raw);if(cr){r.rule=cr.id;r.sure=true;if(cr.t==='skip'){r.t='skip';return r}r.t=cr.t;r.cat=cr.cat;r.det=cr.det||o.mer||'';if(r.t==='exp')r.who=lastWhoFor(cr.cat);return r}
+ if(o.atm){r.t='trf';r.to='cash';r.det='';r.sure=true;return r}
  const mk=normM(o.mer);const mem=(S.meta.merchants||{})[mk];
  if(mem&&mem.t===o.t){Object.assign(r,{cat:mem.cat,det:mem.det,who:mem.who||r.who});if(mem.acc&&!(S.meta.smsAcc||{})[o.key])r.acc=mem.acc;return r}
  if(o.t==='exp'){const b=MERCH.find(x=>x[0].test(o.mer||''));if(b){r.cat=b[1];r.det=b[2];r.who=lastWhoFor(b[1])}
@@ -952,18 +967,50 @@ function markSeen(h){const s=smsSeen();s.add(h);lss('mm_sms_seen',JSON.stringify
 // since: ms timestamp; mode 'manual' opens the review screen, 'auto' only flags on Home
 function phoneRead(since,mode){if(!phOK()){window.Android.smsAsk();return}PHMODE=mode||'manual';window.Android.readSms(String(since||0),500)}
 let PHMODE='manual';
+// classification rules: keywords -> category
+const crules=()=>S.meta.crules||(S.meta.crules=[]);
+const kwList=r=>String(r.kw||'').split(/[,،\n]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
+function ruleMatch(raw){const s=String(raw||'').toLowerCase();for(const r of crules())if(r.on!==false&&kwList(r).some(k=>s.includes(k)))return r;return null}
+function ruleCount(r){const K=kwList(r);return allTx().filter(x=>{const z=((x.note||'')+' '+(x.det||'')).toLowerCase();return K.some(k=>z.includes(k))}).length}
+function savePending(){lss('mm_sms_pending',JSON.stringify(SM.filter(x=>x.ph&&!x.bad).map(x=>({b:x.raw,dt:x.dtms||0}))))}
+function buildItem(body,dtms){const o=parseSms(body);if(!o.ok)return null;
+ if(!/(\d{1,2})\/(\d{1,2})\/(\d{2,4})|(?:يوم|on)\s*\d{1,2}-\d{1,2}/i.test(body)&&dtms){const dt=new Date(+dtms);o.d=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')}
+ const g=suggest(o);return {...o,...g,dup:false,dup2:allTx().some(y=>Math.abs(y.a-o.a)<0.01&&y.d===o.d&&y.t===g.t),id:uid(),ph:1,dtms:+dtms||0}}
+// sure items (a rule matched, or an ATM withdrawal) record by themselves; the rest wait in "Needs sorting"
+function settle(x){if(x.t==='skip'){markSeen(x.h);return 'skip'}if(x.sure&&!x.dup2){SM.push(x);if(smsCommit(SM.length-1,true))return 'auto';SM.pop()}SM.push(x);return 'pend'}
+function rerunPending(){let n=0;const keep=[];const P=SM.filter(x=>x.ph&&!x.bad);SM=SM.filter(x=>!(x.ph&&!x.bad));
+ for(const x of P){const g=suggest(x);const y={...x,...g};if(y.sure){const r=settle(y);if(r!=='pend'){n++;continue}SM.pop()}keep.push({...x,...(g.sure?g:{})})}
+ SM=SM.concat(keep);return n}
+function dropTxBySms(h){for(const k of Object.keys(S.months)){const a=S.months[k]||[];const i=a.findIndex(x=>x.sms===h);if(i>=0){a.splice(i,1);saveMonth(k);return true}}return false}
+function findTxBySms(h){for(const k of Object.keys(S.months)){const x=(S.months[k]||[]).find(y=>y.sms===h);if(x)return [k,x]}return null}
+// decisions taken from notification buttons while the app was closed
+function applyDecisions(){if(!window.Android||!window.Android.takeDecisions)return 0;let D=[];try{D=JSON.parse(window.Android.takeDecisions()||'[]')}catch(e){}let n=0;
+ for(const d of D){const x=buildItem(d.b,d.dt);if(!x)continue;const ex=findTxBySms(x.h);SM=SM.filter(y=>y.h!==x.h);
+  if(d.a==='skip'){markSeen(x.h);if(ex)dropTxBySms(x.h);n++;continue}
+  const m=/^(cat|inc):(.+)$/.exec(d.a||'');if(!m)continue;const t2=m[1]==='inc'?'inc':'exp';
+  if(ex){ex[1].t=t2;ex[1].cat=m[2];saveMonth(ex[0]);n++;continue}
+  x.t=t2;x.cat=m[2];if(t2==='exp')x.who=lastWhoFor(m[2]);SM.push(x);if(smsCommit(SM.length-1,true))n++;else SM.pop()}
+ if(n)saveMeta();return n}
+let SYNCL='';
+function syncNative(){if(!window.Android||!window.Android.setRules)return;const top=catOrder('exp').filter(c=>c!=='Other').slice(0,2);
+ try{window.Android.setRules(JSON.stringify({lang:L,rules:crules().filter(r=>r.on!==false).map(r=>({kw:kwList(r),label:r.t==='skip'?t('skipT'):cn(r.cat),a:r.t==='skip'?'skip':(r.t==='inc'?'inc:':'cat:')+r.cat})),
+  top:top.map(c=>({label:cn(c),a:'cat:'+c})),skip:t('skipT'),open:L==='ar'?'افتح':'Open',out:t('rvOut'),in:t('rvIn'),auto:L==='ar'?'اتصنّفت':'Sorted',kinds:{purchase:t('kPurchase'),atm:t('kAtm'),trf:t('kTrf'),dep:t('kDep'),other:t('kOther')}}))}catch(e){}SYNCL=L}
+let PLOADED=false;
+function loadPending(){if(PLOADED)return;PLOADED=true;let P=[];try{P=JSON.parse(lsg('mm_sms_pending','[]'))||[]}catch(e){}
+ const have=new Set(allTx().map(x=>x.sms).filter(Boolean)),seen=smsSeen(),cur=new Set(SM.map(x=>x.h));
+ for(const p of P){const x=buildItem(p.b,p.dt);if(x&&!have.has(x.h)&&!seen.has(x.h)&&!cur.has(x.h))SM.push(x)}}
 function phoneMsgs(list){const have=new Set(allTx().map(x=>x.sms).filter(Boolean)),seen=smsSeen(),cur=new Set(SM.map(x=>x.h));
  const BANKKW=/استلام|وارد|كاش|cash|خصم|charged|debited|purchase|شراء|سحب|withdraw|إضافة|اضافة|إيداع|ايداع|credited|received|deposit|تحويل|transfer|سداد|بطاق|card|حساب|account/i;
- let n=0;for(const m of list){const body=String(m.body||'');const o=parseSms(body);if(!o.ok||!BANKKW.test(body))continue;
-  if(have.has(o.h)||seen.has(o.h)||cur.has(o.h))continue;
-  if(!/(\d{1,2})\/(\d{1,2})\/(\d{2,4})|(?:يوم|on)\s*\d{1,2}-\d{1,2}/i.test(body)&&m.date){const dt=new Date(+m.date);o.d=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')}
-  const g=suggest(o);SM.push({...o,...g,dup:false,dup2:allTx().some(y=>Math.abs(y.a-o.a)<0.01&&y.d===o.d&&y.t===g.t),id:uid(),ph:1});n++}
+ let n=0,na=0;for(const m of list.slice().reverse()){const body=String(m.body||'');if(!BANKKW.test(body))continue;const x=buildItem(body,m.date);if(!x)continue;
+  if(have.has(x.h)||seen.has(x.h)||cur.has(x.h))continue;cur.add(x.h);const r=settle(x);if(r==='auto')na++;else if(r==='pend')n++}
+ if(na)saveMeta();
  SM.sort((a,b)=>(b.d||'').localeCompare(a.d||''));
  const k2a={};SM.forEach(x=>{if(!x.bad&&x.key&&x.bank&&!(S.meta.smsAcc||{})[x.key])k2a[x.key]=x.acc});SM.forEach(x=>{if(!x.bad&&x.key&&k2a[x.key]&&!(S.meta.smsAcc||{})[x.key])x.acc=k2a[x.key]});
  lss('mm_sms_last',String(Date.now()));
- if(PHMODE==='manual'){toast(n?t('phFound')+': '+n:t('phNone'));view='more';sub='sms'}
+ if(PHMODE==='manual'){toast(n||na?(na?t('rvAuto')+' '+na+' · ':'')+t('rvLeft')+' '+n:t('phNone'));if(n){view='home'}}
+ else if(na||n)toast((na?t('rvAuto')+' '+na+' · ':'')+t('rvLeft')+' '+n);
  render()}
-window.onAndroidResume=function(){if(lsg('mm_sms_auto','1')==='1'&&phOK()){const last=+lsg('mm_sms_last','0')||Date.now()-7*864e5;phoneRead(last,'auto')}};
+window.onAndroidResume=function(){if(!ready){setTimeout(window.onAndroidResume,400);return}loadPending();const nd=applyDecisions();syncNative();if(nd)render();if(lsg('mm_sms_auto','1')==='1'&&phOK()){const last=+lsg('mm_sms_last','0')||Date.now()-7*864e5;phoneRead(last,'auto')}};
 function analyzeSms(){const txt=($('#smsin')||{}).value||'';SMSTXT=txt;const parts=splitSms(txt);const have=new Set(allTx().map(x=>x.sms).filter(Boolean));
  SM=parts.map(p=>{const o=parseSms(p);if(!o.ok)return {raw:o.raw,bad:true};const g=suggest(o);return {...o,...g,dup:have.has(o.h),dup2:!have.has(o.h)&&allTx().some(y=>Math.abs(y.a-o.a)<0.01&&y.d===o.d&&y.t===g.t),id:uid()}});
  // a key seen with a bank hint in the same paste lends that account to its siblings
@@ -983,6 +1030,46 @@ function smsCard(x,i){if(x.bad)return `<div class="card smsc"><p class="note" st
  ${x.mer?`<p class="note" style="margin:0 0 8px">${t('merchant')}: <b>${esc(x.mer)}</b> · ${t('smsLearn')}</p>`:''}
  ${x.bal!=null&&!x.limit&&x.acc!=='credit'?`<label class="chk"><input type="checkbox" data-smf="${i}" data-k="rec" ${x.rec?'checked':''}> ${t('smsBal')}: <span class="num">${fmt(x.bal,2)}</span> · ${t('inApp')}: <span class="num">${fmt(app,2)}</span></label>`:''}
  <div class="btns"><button class="btn acc" data-smsok="${i}">${t('smsOk')}</button><button class="btn ghost" style="width:auto" data-smsx="${i}">${t('dismiss')}</button></div></div>`}
+const KIND_IC={purchase:'🛒',atm:'🏧',trf:'🔄',dep:'💰',other:'🏦'};
+function pendList(){return SM.map((x,i)=>({x,i})).filter(o=>o.x.ph&&!o.x.bad).sort((a,b)=>(b.x.dtms||0)-(a.x.dtms||0)||(b.x.d||'').localeCompare(a.x.d||''))}
+function reviewHtml(max){const P=pendList();if(!P.length)return '';const sh=max?P.slice(0,max):P;
+ return `<div class="card rv"><h2>${t('rvTitle')} <span class="num">(${P.length})</span>${max&&P.length>max?`<button class="mini" data-sub2="review">${t('rvAll')}</button>`:''}</h2><p class="note" style="margin-top:0">${t('rvNote')}</p>
+ ${sh.map(({x,i})=>`<div class="rvi"><div class="rvt"><span class="ic">${KIND_IC[x.kind]||'🏦'}</span><div class="d"><b dir="auto">${esc(x.mer||t('k'+({purchase:'Purchase',atm:'Atm',trf:'Trf',dep:'Dep'}[x.kind]||'Other')))}</b><span>${t('k'+({purchase:'Purchase',atm:'Atm',trf:'Trf',dep:'Dep'}[x.kind]||'Other'))} · ${an(x.acc)}${x.key?` <span class="num">··${esc(x.key)}</span>`:''}</span></div><div class="amt"><b class="${x.dir==='in'?'gain-t':''}">${money(x.a)}</b><span>${esc(dlabel(x.d))}</span></div></div>
+ <div class="rvb"><span class="note">${x.dir==='in'?'⬇ '+t('rvIn'):'⬆ '+t('rvOut')} · ${an(x.acc)}</span><button class="btn acc sm" data-sort="${i}">${x.dir==='in'?t('rvFrom'):t('rvWhere')} ‹</button></div></div>`).join('')}</div>`}
+function vReview(){return reviewHtml(0)||`<div class="card"><p class="empty">${t('phNone')}</p></div>`}
+let SORT=null;
+function sortSheet(i){const x=SM[i];if(!x)return;SORT=SORT&&SORT.i===i?SORT:{i,t:x.t==='skip'?'exp':x.t,cat:x.cat,acc:x.acc,to:x.to||'cash',det:x.det||x.mer||'',kw:(x.mer||'').toLowerCase(),rule:!!x.mer};const S0=SORT;
+ const cats=S0.t==='trf'?[]:catOrder(S0.t==='inc'?'inc':'exp');if(S0.cat&&S0.t!=='trf'&&!cats.includes(S0.cat))cats.unshift(S0.cat);
+ openSheet(`${t('sortTitle')} · ${money(x.a)}`,`<p class="raw" dir="auto">${esc(x.raw.slice(0,220))}</p>
+ <div class="seg">${['exp','inc','trf'].map(k=>`<button class="${S0.t===k?'on':''}" data-stt="${k}">${t(k)}</button>`).join('')}</div>
+ <label class="f">${S0.t==='inc'?t('accIn'):t('acc')}</label><select class="in" id="s_acc">${VIS().concat(VIS().includes(S0.acc)?[]:[S0.acc]).map(a=>`<option value="${esc(a)}" ${a===S0.acc?'selected':''}>${an(a)}</option>`).join('')}</select>
+ ${S0.t==='trf'?`<label class="f">${t('to')}</label><div class="chips">${VIS().filter(a=>a!==S0.acc).map(a=>`<button class="chip ${S0.to===a?'on':''}" data-sto="${esc(a)}">${an(a)}</button>`).join('')}</div>`
+ :`<label class="f">${t('cat')}</label><div class="chips">${cats.map(c=>`<button class="chip ${S0.cat===c?'on':''}" data-scat="${esc(c)}"><i class="gd" style="background:${gColor(c)}"></i>${esc(cn(c))}</button>`).join('')}</div>
+ <label class="f">${t('det')}</label><input class="in" id="s_det" dir="auto" value="${esc(S0.det)}">
+ <label class="chk"><input type="checkbox" id="s_rule" ${S0.rule?'checked':''}> ${t('alwaysRule')}</label><input class="in" id="s_kw" dir="auto" placeholder="${t('crKwPh')}" value="${esc(S0.kw)}">`}
+ <div class="btns"><button class="btn acc" data-act="sortok">${t('smsOk')}</button><button class="btn ghost" style="width:auto" data-act="sortskip">${t('skipT')}</button></div>`)}
+function sortRead(){if(!SORT)return;const g=id=>$('#'+id);if(g('s_acc'))SORT.acc=g('s_acc').value;if(g('s_det'))SORT.det=g('s_det').value;if(g('s_rule'))SORT.rule=g('s_rule').checked;if(g('s_kw'))SORT.kw=g('s_kw').value}
+function sortSave(skip){sortRead();const S0=SORT;if(!S0)return;const x=SM[S0.i];if(!x)return;SORT=null;closeSheet();
+ if(skip){markSeen(x.h);SM.splice(S0.i,1);render();return}
+ Object.assign(x,{t:S0.t,acc:S0.acc,to:S0.to,cat:S0.cat,det:S0.det});if(x.t==='exp')x.who=lastWhoFor(x.cat);
+ let nr=0;if(S0.rule&&S0.kw.trim()&&x.t!=='trf'){crules().push({id:uid(),kw:S0.kw.trim(),t:x.t,cat:x.cat,det:'',on:true})}
+ smsCommit(S0.i,true);if(S0.rule&&S0.kw.trim()&&x.t!=='trf'){nr=rerunPending();syncNative()}saveMeta();toast(t('saved')+(nr?' · '+t('crApplied')+' '+nr:''));render()}
+function vCrules(){const R=crules(),mr=S.meta.merchants||{};const covered=m=>R.some(r=>kwList(r).some(k=>m.includes(k)));
+ const sug=Object.entries(mr).filter(([m,v])=>m&&v&&v.cat&&!covered(m)).slice(0,12);
+ return `<div class="card"><h2>${t('crules')}<button class="mini" data-act="cradd">+ ${t('crAdd')}</button></h2><p class="note" style="margin-top:0">${t('crNote')}</p>
+ ${R.map(r=>`<div class="li"><span class="gd lg" style="background:${r.t==='skip'?'#999':gColor(r.cat)}"></span><div class="d"><b dir="auto">${esc(kwList(r).join(' · '))}</b><span><b style="color:${r.t==='skip'?'inherit':gColor(r.cat)}">${r.t==='skip'?t('skipT'):esc(cn(r.cat))}</b> · ${ruleCount(r)} ${t('crCount')}${r.on===false?' · '+t('off'):''}</span></div><button class="mini" data-cred="${esc(r.id)}" aria-label="edit">✎</button></div>`).join('')||`<p class="empty">${t('crNone')}</p>`}</div>
+ ${sug.length?`<div class="card"><h2>${t('crSug')}</h2><p class="note" style="margin-top:0">${t('crSugNote')}</p>${sug.map(([m,v])=>`<div class="li"><div class="d"><b dir="auto">${esc(m)}</b><span>${esc(cn(v.cat))}</span></div><button class="mini" data-crsug="${esc(m)}">+</button></div>`).join('')}</div>`:''}
+ ${window.Android&&window.Android.setRules?`<div class="card"><h2>${t('notifs')}</h2><p class="note" style="margin:0">${t('notifNote')}</p></div>`:''}`}
+let CRF=null;
+function crForm(r,pre){CRF=r?{...r}:{id:uid(),kw:'',t:'exp',cat:catOrder('exp')[0],det:'',on:true,_new:1,...(pre||{})};drawCr()}
+function drawCr(){const r=CRF;const cats=r.t==='inc'?catOrder('inc'):catOrder('exp');if(r.t!=='skip'&&!cats.includes(r.cat))r.cat=cats[0];
+ openSheet(r._new?t('crAdd'):t('crEdit'),`<label class="f">${t('crKw')}</label><input class="in" id="cr_kw" dir="auto" placeholder="${t('crKwPh')}" value="${esc(r.kw)}">
+ <label class="f">${t('crTo')}</label><div class="seg">${[['exp',t('exp')],['inc',t('inc')],['skip',t('skipT')]].map(([k,l])=>`<button class="${r.t===k?'on':''}" data-crt="${k}">${l}</button>`).join('')}</div>
+ ${r.t==='skip'?'':`<div class="chips">${cats.map(c=>`<button class="chip ${r.cat===c?'on':''}" data-crc="${esc(c)}"><i class="gd" style="background:${gColor(c)}"></i>${esc(cn(c))}</button>`).join('')}</div>
+ <label class="f">${t('det')}</label><input class="in" id="cr_det" dir="auto" value="${esc(r.det||'')}">`}
+ <label class="chk"><input type="checkbox" id="cr_on" ${r.on!==false?'checked':''}> ${t('on')}</label>
+ <div class="btns"><button class="btn acc" data-act="crsave">${t('save')}</button>${r._new?'':`<button class="btn ghost" style="width:auto" data-act="crdel">${t('del')}</button>`}</div>`)}
+function crRead(){const g=id=>$('#'+id);if(!CRF)return;if(g('cr_kw'))CRF.kw=g('cr_kw').value;if(g('cr_det'))CRF.det=g('cr_det').value;if(g('cr_on'))CRF.on=g('cr_on').checked}
 function vSms(){const mp=S.meta.smsAcc||{},mr=S.meta.merchants||{};
  const ph=window.Android&&window.Android.readSms?`<div class="card"><h2>${t('phTitle')}</h2><p class="note" style="margin-top:0">${t('phNote')}</p>
  ${phOK()?`<div class="btns" style="margin-top:0"><button class="btn acc" data-act="phsince">${t('phSince')}</button></div>
@@ -1112,6 +1199,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.redit){const r=(S.meta.recurring||[]).find(y=>y.id===d.redit);if(r)ruleForm(r);return}
  if(d.sug){const o=suggestions()[+d.sug];if(o)ruleForm(null,{t:'exp',a:o.a,acc:o.acc,cat:o.cat,det:o.det,who:o.who||lastWhoFor(o.cat),day:o.day});return}
  if(d.smst!==undefined){const x=SM[+d.smst];if(x){x.t=d.v;if(x.t!=='trf'){const c=catOrder(x.t);if(!c.includes(x.cat))x.cat=x.t==='inc'?'Other income':'Other'}else if(x.to===x.acc)x.to=VIS().find(a=>a!==x.acc);render()}return}
+ if(d.sort!==undefined){SORT=null;sortSheet(+d.sort);return}
+ if(d.stt){sortRead();SORT.t=d.stt;const x=SM[SORT.i];if(d.stt==='inc'&&!INCC.includes(SORT.cat))SORT.cat=catOrder('inc')[0];if(d.stt==='exp'&&INCC.includes(SORT.cat))SORT.cat=catOrder('exp')[0];sortSheet(SORT.i);return}
+ if(d.scat){sortRead();SORT.cat=d.scat;sortSheet(SORT.i);return}
+ if(d.sto){sortRead();SORT.to=d.sto;sortSheet(SORT.i);return}
+ if(d.crt){crRead();CRF.t=d.crt;if(d.crt==='inc')CRF.cat=catOrder('inc')[0];else if(d.crt==='exp'&&INCC.includes(CRF.cat))CRF.cat=catOrder('exp')[0];drawCr();return}
+ if(d.crc){crRead();CRF.cat=d.crc;drawCr();return}
+ if(d.cred){const r=crules().find(x=>x.id===d.cred);if(r)crForm(r);return}
+ if(d.crsug){const v=(S.meta.merchants||{})[d.crsug];crForm(null,{kw:d.crsug,t:v&&v.t==='inc'?'inc':'exp',cat:v&&v.cat,det:v&&v.det||''});return}
  if(d.smsok!==undefined){smsCommit(+d.smsok);return}
  if(d.smsx!==undefined){const x=SM[+d.smsx];if(x&&x.h)markSeen(x.h);SM.splice(+d.smsx,1);render();return}
  if(d.smsdk){delete S.meta.smsAcc[d.smsdk];saveMeta();render();return}
@@ -1183,6 +1278,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(act==='opensms'){closeSheet();view='more';sub='sms';render();scrollTo(0,0);setTimeout(()=>{const e=$('#smsin');if(e)e.focus()},50);return}
  if(act==='smsgo'){SM=SM.filter(x=>x.ph);const keep=SM;analyzeSms();SM=keep.concat(SM);render();return}
  if(act==='phallow'){window.Android.smsAsk();return}
+ if(act==='sortok'){sortSave(false);return}
+ if(act==='sortskip'){sortSave(true);return}
+ if(act==='cradd'){crForm(null);return}
+ if(act==='crsave'){crRead();const r=CRF;if(!kwList(r).length){toast(t('fillReq'));return}const isNew=r._new;delete r._new;const R=crules();const i=R.findIndex(x=>x.id===r.id);if(i>=0)R[i]=r;else R.push(r);CRF=null;closeSheet();const nr=rerunPending();saveMeta();syncNative();toast(t('saved')+(nr?' · '+t('crApplied')+' '+nr:''));render();return}
+ if(act==='crdel'){const R=crules();const i=R.findIndex(x=>x.id===CRF.id);if(i>=0)R.splice(i,1);CRF=null;closeSheet();saveMeta();syncNative();render();return}
  if(act==='phset'){window.Android.openSettings();return}
  if(act==='phsince'){phoneRead(+lsg('mm_sms_last','0')||Date.now()-30*864e5,'manual');return}
  if(act==='phdays'){PHDAYS=+(($('#phdays')||{}).value||30);phoneRead(Date.now()-PHDAYS*864e5,'manual');return}
