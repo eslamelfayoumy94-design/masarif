@@ -1,0 +1,317 @@
+package com.masarif.app;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.provider.OpenableColumns;
+import android.speech.RecognizerIntent;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.Locale;
+
+/**
+ * Wraps the offline copy of the app (assets/index.html) in a WebView.
+ * Adds what the WebView can't do alone: voice input (Google speech recognition),
+ * saving files, and backup/restore to a file the user picks in Google Drive.
+ */
+public class MainActivity extends Activity {
+    private static final int PICK_FILE = 1, VOICE = 2, CREATE_BACKUP = 3, OPEN_BACKUP = 4;
+    private WebView web;
+    private ValueCallback<Uri[]> fileCallback;
+    private String pendingBackup;
+    private Uri lastOpened;
+    private SharedPreferences prefs;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("masarif", MODE_PRIVATE);
+        web = new WebView(this);
+        setContentView(web);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setTextZoom(100);
+
+        web.addJavascriptInterface(new Bridge(), "Android");
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                if ("file".equals(u.getScheme())) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+                return true;
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                try {
+                    startActivityForResult(Intent.createChooser(i, "اختار ملف"), PICK_FILE);
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+
+        if (state != null) web.restoreState(state);
+        else web.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    /** Calls window.onAndroid(kind, text) in the page. */
+    private void toPage(String kind, String text) {
+        final String js = "window.onAndroid&&window.onAndroid(" + JSONObject.quote(kind) + ","
+                + (text == null ? "null" : JSONObject.quote(text)) + ")";
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
+    }
+
+    private void writeTo(Uri uri, String data) throws Exception {
+        byte[] bytes = data.getBytes(StandardCharsets.UTF_8);
+        OutputStream os;
+        try { os = getContentResolver().openOutputStream(uri, "wt"); }
+        catch (Exception e) { os = getContentResolver().openOutputStream(uri, "w"); }
+        if (os == null) throw new Exception("no stream");
+        try { os.write(bytes); os.flush(); } finally { os.close(); }
+    }
+
+    private String readFrom(Uri uri) throws Exception {
+        try (InputStream is = getContentResolver().openInputStream(uri)) {
+            if (is == null) throw new Exception("no stream");
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+            return new String(bo.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private String nameOf(Uri uri) {
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) { }
+        return "masarif-backup.json";
+    }
+
+    private String now() {
+        return new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
+    }
+
+    /** Makes the chosen Drive file the auto-backup target. */
+    private void adopt(Uri uri) {
+        int f = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        getContentResolver().takePersistableUriPermission(uri, f);
+        prefs.edit().putString("target", uri.toString()).putString("name", nameOf(uri)).remove("err").apply();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        Uri uri = (resultCode == RESULT_OK && data != null) ? data.getData() : null;
+
+        if (requestCode == PICK_FILE) {
+            if (fileCallback != null) {
+                fileCallback.onReceiveValue(uri == null ? null : new Uri[]{uri});
+                fileCallback = null;
+            }
+            return;
+        }
+        if (requestCode == VOICE) {
+            String text = null;
+            if (data != null) {
+                ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                if (r != null && !r.isEmpty()) text = r.get(0);
+            }
+            if (text != null) toPage("voice", text);
+            return;
+        }
+        if (requestCode == CREATE_BACKUP) {
+            String d = pendingBackup;
+            pendingBackup = null;
+            if (uri == null || d == null) return;
+            new Thread(() -> {
+                try {
+                    writeTo(uri, d);
+                    adopt(uri);
+                    prefs.edit().putString("last", now()).apply();
+                    toPage("saved", null);
+                } catch (Exception e) {
+                    toPage("err", e.getMessage());
+                }
+            }).start();
+            return;
+        }
+        if (requestCode == OPEN_BACKUP) {
+            if (uri == null) return;
+            lastOpened = uri;
+            new Thread(() -> {
+                try { toPage("restore", readFrom(uri)); }
+                catch (Exception e) { toPage("err", e.getMessage()); }
+            }).start();
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    /** Back closes an open sheet inside the app first; otherwise it leaves the app. */
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript(
+            "(function(){var s=document.getElementById('sheet');if(s&&s.classList.contains('open')){s.classList.remove('open');return '1'}return '0'})()",
+            value -> { if (!"\"1\"".equals(value)) finish(); });
+    }
+
+    class Bridge {
+        /** Saves backups and monthly exports to the phone's Downloads folder. */
+        @JavascriptInterface
+        public void saveFile(String name, String data) {
+            try {
+                byte[] bytes = data.getBytes(StandardCharsets.UTF_8);
+                String mime = name.endsWith(".csv") ? "text/csv" : "application/json";
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                    cv.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    try (OutputStream os = getContentResolver().openOutputStream(uri)) { os.write(bytes); }
+                } else {
+                    File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                    dir.mkdirs();
+                    try (FileOutputStream os = new FileOutputStream(new File(dir, name))) { os.write(bytes); }
+                }
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Downloads/" + name, Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                final String msg = e.getMessage();
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Error: " + msg, Toast.LENGTH_LONG).show());
+            }
+        }
+
+        /** Opens Google's speech recognition; the text comes back through onAndroid('voice', text). */
+        @JavascriptInterface
+        public void voice(String lang) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+                i.putExtra(RecognizerIntent.EXTRA_PROMPT, lang.startsWith("ar") ? "قول المصروف" : "Say the expense");
+                try { startActivityForResult(i, VOICE); }
+                catch (ActivityNotFoundException e) { toPage("voice", null); }
+            });
+        }
+
+        /** Lets the user pick where to save the backup (Google Drive); that file then becomes the auto-backup target. */
+        @JavascriptInterface
+        public void driveBackup(String name, String data) {
+            pendingBackup = data;
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/json");
+                i.putExtra(Intent.EXTRA_TITLE, name);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try { startActivityForResult(i, CREATE_BACKUP); }
+                catch (Exception e) { toPage("err", e.getMessage()); }
+            });
+        }
+
+        /** Lets the user pick a backup file (from Google Drive) to restore. */
+        @JavascriptInterface
+        public void driveRestore() {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try { startActivityForResult(i, OPEN_BACKUP); }
+                catch (Exception e) { toPage("err", e.getMessage()); }
+            });
+        }
+
+        /** Called by the page after a restore was accepted: keep backing up to the same file. */
+        @JavascriptInterface
+        public void adoptOpened() {
+            Uri u = lastOpened;
+            lastOpened = null;
+            if (u == null) return;
+            try { adopt(u); prefs.edit().putString("last", now()).apply(); }
+            catch (Exception e) { prefs.edit().putString("err", "read-only").apply(); }
+        }
+
+        /** Silent backup after each change, to the chosen file. */
+        @JavascriptInterface
+        public void autoBackup(String data) {
+            String t = prefs.getString("target", null);
+            if (t == null) return;
+            new Thread(() -> {
+                try {
+                    writeTo(Uri.parse(t), data);
+                    prefs.edit().putString("last", now()).remove("err").apply();
+                } catch (Exception e) {
+                    prefs.edit().putString("err", String.valueOf(e.getMessage())).apply();
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void stopAuto() {
+            prefs.edit().remove("target").remove("name").remove("last").remove("err").apply();
+        }
+
+        @JavascriptInterface
+        public String backupInfo() {
+            try {
+                JSONObject o = new JSONObject();
+                if (prefs.getString("target", null) != null) o.put("name", prefs.getString("name", ""));
+                o.put("last", prefs.getString("last", ""));
+                o.put("err", prefs.getString("err", ""));
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+    }
+}

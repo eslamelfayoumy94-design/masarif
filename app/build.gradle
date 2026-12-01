@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.masarif.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.masarif.app"
+        minSdk 24
+        targetSdk 34
+        versionCode 2
+        versionName "1.1"
+    }
+
+    // Fixed signing key kept in the project, so every new build installs over the old one without losing data.
+    signingConfigs {
+        fixed {
+            storeFile file('masarif.keystore')
+            storePassword 'masarif123'
+            keyAlias 'masarif'
+            keyPassword 'masarif123'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fixed
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
