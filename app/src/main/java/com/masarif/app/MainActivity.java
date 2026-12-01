@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         prefs = getSharedPreferences("masarif", MODE_PRIVATE);
         live = new java.lang.ref.WeakReference<>(this);
+        Remind.schedule(this);
         web = new WebView(this);
         setContentView(web);
 
@@ -394,6 +395,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setRules(String json) {
             prefs.edit().putString("rules", json).apply();
+        }
+
+        /** Upcoming due-date reminders from the page: [{id, at:'yyyy-MM-dd', title, text}]. */
+        @JavascriptInterface
+        public void setReminders(String json) {
+            prefs.edit().putString("reminders", json).apply();
+            if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("notifAsked", false)
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                prefs.edit().putBoolean("notifAsked", true).apply();
+                runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 11));
+            }
+            Remind.schedule(MainActivity.this);
+            Remind.check(MainActivity.this);
         }
 
         /** Choices made on notification buttons since the last call; cleared once read. */
