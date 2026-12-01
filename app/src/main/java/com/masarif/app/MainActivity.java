@@ -48,6 +48,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final int PICK_FILE = 1, VOICE = 2, CREATE_BACKUP = 3, OPEN_BACKUP = 4, REQ_SMS = 10, AUTH = 21;
     private boolean wantAdd = false, wantReview = false;
+    private WebView printView;
     private boolean pageReady = false;
     private static java.lang.ref.WeakReference<MainActivity> live;
 
@@ -440,6 +441,24 @@ public class MainActivity extends Activity {
             }
             Remind.schedule(MainActivity.this);
             Remind.check(MainActivity.this);
+        }
+
+        /** Monthly report: renders the HTML off-screen and opens Android's print screen, where "Save as PDF" keeps it as a file. */
+        @JavascriptInterface
+        public void printHtml(String html, String name) {
+            runOnUiThread(() -> {
+                WebView pv = new WebView(MainActivity.this);
+                printView = pv;
+                pv.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView view, String url) {
+                        android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
+                        if (pm != null) pm.print(name, view.createPrintDocumentAdapter(name),
+                                new android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build());
+                    }
+                });
+                pv.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null);
+            });
         }
 
         /** An immediate notification (budget alerts). */

@@ -62,7 +62,7 @@ public class SmsWatch extends BroadcastReceiver {
             bodies.computeIfAbsent(from, k -> new StringBuilder()).append(m.getMessageBody());
             when = m.getTimestampMillis();
         }
-        for (StringBuilder b : bodies.values()) handle(ctx, b.toString(), when);
+        for (Map.Entry<String, StringBuilder> e : bodies.entrySet()) handle(ctx, e.getValue().toString(), when, e.getKey());
         MainActivity.ping();
     }
 
@@ -90,13 +90,17 @@ public class SmsWatch extends BroadcastReceiver {
         return "";
     }
 
-    static void handle(Context ctx, String raw, long when) {
+    static void handle(Context ctx, String raw, long when, String from) {
         String s = raw.replaceAll("\\s+", " ").trim();
         String amt = amount(s);
         if (amt == null || !BANKKW.matcher(s).find()) return;
         SharedPreferences prefs = ctx.getSharedPreferences("masarif", Context.MODE_PRIVATE);
         JSONObject cfg;
         try { cfg = new JSONObject(prefs.getString("rules", "{}")); } catch (Exception e) { cfg = new JSONObject(); }
+        // senders the user chose to ignore
+        JSONArray block = cfg.optJSONArray("block");
+        for (int i = 0; block != null && from != null && i < block.length(); i++)
+            if (from.equalsIgnoreCase(block.optString(i))) return;
         boolean ar = !"en".equals(cfg.optString("lang", "ar"));
         boolean exp = EXP.matcher(s).find(), inc = INC.matcher(s).find();
         boolean in = !exp && inc;
