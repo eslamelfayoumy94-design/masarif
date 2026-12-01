@@ -1,10 +1,12 @@
 package com.masarif.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -12,6 +14,8 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
+import android.provider.Telephony;
 import android.speech.RecognizerIntent;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -22,6 +26,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -41,7 +46,8 @@ import java.util.Locale;
  * saving files, and backup/restore to a file the user picks in Google Drive.
  */
 public class MainActivity extends Activity {
-    private static final int PICK_FILE = 1, VOICE = 2, CREATE_BACKUP = 3, OPEN_BACKUP = 4;
+    private static final int PICK_FILE = 1, VOICE = 2, CREATE_BACKUP = 3, OPEN_BACKUP = 4, REQ_SMS = 10;
+    private boolean pageReady = false;
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private String pendingBackup;
@@ -65,6 +71,12 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Android");
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pageReady = true;
+                view.evaluateJavascript("window.onAndroidResume&&window.onAndroidResume()", null);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
@@ -94,6 +106,22 @@ public class MainActivity extends Activity {
 
         if (state != null) web.restoreState(state);
         else web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** Each time the app comes back to the front, the page may read new bank messages. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pageReady && web != null) web.evaluateJavascript("window.onAndroidResume&&window.onAndroidResume()", null);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == REQ_SMS) {
+            boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            toPage("smsperm", ok ? "1" : "0");
+        }
     }
 
     @Override
@@ -293,6 +321,58 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     prefs.edit().putString("err", String.valueOf(e.getMessage())).apply();
                 }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public boolean smsGranted() {
+            return checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void smsAsk() {
+            runOnUiThread(() -> {
+                if (smsGranted()) toPage("smsperm", "1");
+                else requestPermissions(new String[]{Manifest.permission.READ_SMS}, REQ_SMS);
+            });
+        }
+
+        /** Opens this app's page in system settings (for "Allow restricted settings" and the SMS permission). */
+        @JavascriptInterface
+        public void openSettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+                } catch (Exception ignored) { }
+            });
+        }
+
+        /** Reads inbox messages newer than sinceMs (newest first, at most max); result goes to onAndroid('sms', json). Messages never leave the phone. */
+        @JavascriptInterface
+        public void readSms(String sinceMs, int max) {
+            if (!smsGranted()) { toPage("smsperm", "0"); return; }
+            new Thread(() -> {
+                JSONArray arr = new JSONArray();
+                long since = 0;
+                try { since = Long.parseLong(sinceMs); } catch (Exception ignored) { }
+                try (Cursor c = getContentResolver().query(Telephony.Sms.Inbox.CONTENT_URI,
+                        new String[]{Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE},
+                        Telephony.Sms.DATE + " > ?", new String[]{String.valueOf(since)},
+                        Telephony.Sms.DATE + " DESC")) {
+                    int n = 0;
+                    while (c != null && c.moveToNext() && n < Math.max(1, max)) {
+                        JSONObject o = new JSONObject();
+                        o.put("from", c.getString(0));
+                        o.put("body", c.getString(1));
+                        o.put("date", c.getLong(2));
+                        arr.put(o);
+                        n++;
+                    }
+                } catch (Exception e) {
+                    toPage("err", e.getMessage());
+                    return;
+                }
+                toPage("sms", arr.toString());
             }).start();
         }
 
