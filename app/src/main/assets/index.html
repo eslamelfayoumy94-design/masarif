@@ -2,7 +2,14 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c8371e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="مصاريفي">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>مصاريفي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
@@ -344,7 +351,7 @@ function saveMonth(k){cacheLocal();if(mode!=='cloud')return;const body={tx:clone
 function setSync(s){$('#sync').textContent=s==='cloud'?'● '+t('cloud'):s==='offline'?t('offline'):s==='loading'?t('loading'):t('local')}
 async function boot(){
  setSync('loading');
- if(window.Android&&window.Android.voice)DICT={native:true};
+ if(window.Android&&window.Android.voice)DICT={native:true};else if(window.SpeechRecognition||window.webkitSpeechRecognition)DICT={webspeech:true};
  if(window.claude&&window.claude.use)window.claude.use('dictation').then(d=>{if(!d)return;DICT=d;d.onPartial(({text})=>{const e=$('#vtxt');if(e)e.textContent=(VTXT+' '+text).trim()});d.onFinal(({text})=>{VTXT+=text;const e=$('#vtxt');if(e)e.textContent=VTXT.trim()});d.onState(({state})=>{if(state==='idle'&&VWAIT){VWAIT=false;voiceParse(VTXT)}});render()}).catch(()=>{});
  try{
   if(!window.claude||!window.claude.use)throw 0;
@@ -567,7 +574,7 @@ async function exportMonth(k){const rows=[['Date','Type','Group','Category','Per
  const data='﻿'+rows.map(r=>r.map(c=>{c=String(c??'');return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\n');const fn=`masarif-${k}.csv`;
  try{const dl=window.claude&&await window.claude.use('downloads');if(dl){await dl.save({filename:fn,data});return}}catch(e){}
  if(window.Android&&window.Android.saveFile){window.Android.saveFile(fn,data);return}
- openSheet(fn,`<textarea class="in" readonly style="min-height:200px">${esc(data)}</textarea><button class="btn ghost sm" data-act="copysheet">${t('copy')}</button>`)}
+ if(isWeb()&&await webSave(fn,data,'text/csv'))return;openSheet(fn,`<textarea class="in" readonly style="min-height:200px">${esc(data)}</textarea><button class="btn ghost sm" data-act="copysheet">${t('copy')}</button>`)}
 // merging duplicate categories
 const normDet=s=>String(s||'').toLowerCase().replace(/[\s\-_]+/g,'').trim();
 function dupSubs(){const out=[];for(const g of S.meta.groups||[]){const m={};for(const s of g.subs){const k=normDet(s.n);(m[k]=m[k]||[]).push(s.n)}for(const k in m)if(m[k].length>1)out.push({g:g.id,names:m[k]})}return out}
@@ -594,7 +601,13 @@ window.onAndroid=function(k,v){
  else if(k==='add'){if(!LOCKED)txForm()}
  else if(k==='review'){closeSheet();view='more';sub='review';render();scrollTo(0,0)}
  else if(k==='smsperm'){PHDENIED=v!=='1';if(!PHDENIED)phoneRead(Date.now()-PHDAYS*864e5,'manual');else render()}};
-function voiceStart(){if(!DICT)return;if(DICT.native){window.Android.voice(L==='ar'?'ar-EG':'en-US');return}VTXT='';VWAIT=true;openSheet(t('listening'),`<p id="vtxt" class="vtxt">${t('sayIt')}</p><div class="btns"><button class="btn acc" data-act="vstop">${t('done')}</button></div>`);
+function voiceStart(){if(!DICT)return;if(DICT.native){window.Android.voice(L==='ar'?'ar-EG':'en-US');return}if(DICT.webspeech){let R;try{R=new (window.SpeechRecognition||window.webkitSpeechRecognition)()}catch(e){toast(t('voiceErr'));return}
+ R.lang=L==='ar'?'ar-EG':'en-US';R.interimResults=true;R.continuous=false;let txt='',bad=false;window._SR=R;
+ openSheet(t('listening'),`<p id="vtxt" class="vtxt">${t('sayIt')}</p><div class="btns"><button class="btn acc" data-act="vstopw">${t('done')}</button></div>`);
+ R.onresult=e=>{let x='';for(const r of e.results)x+=r[0].transcript;txt=x;const el=$('#vtxt');if(el)el.textContent=x};
+ R.onerror=e=>{bad=true;toast(e&&e.error==='not-allowed'?t('micDenied'):t('voiceErr'))};
+ R.onend=()=>{window._SR=null;if($('#sheet').classList.contains('open')&&$('#vtxt'))closeSheet();if(txt.trim())voiceParse(txt.trim());else if(!bad)toast(t('voiceErr'))};
+ try{R.start()}catch(e){toast(t('voiceErr'))}return}VTXT='';VWAIT=true;openSheet(t('listening'),`<p id="vtxt" class="vtxt">${t('sayIt')}</p><div class="btns"><button class="btn acc" data-act="vstop">${t('done')}</button></div>`);
  DICT.start().catch(e=>{VWAIT=false;closeSheet();toast(e&&e.code==='not_granted'?t('micDenied'):t('voiceErr'))})}
 function voiceParse(text){const s=nd(text||'').trim();if(!s){closeSheet();return}
  const m=s.match(/(\d+(?:[.,]\d+)?)/),a=m?num(m[1]):'',low=s.toLowerCase();
@@ -1049,10 +1062,14 @@ function doImport(txt){const fromGd=GD_PENDING;GD_PENDING=false;let d;if(typeof 
   S={meta:fixMeta(d.meta),months};migrate();migrate3();cacheLocal();render();
   if(mode==='cloud'){setSync('loading');try{await metaRef.set(clone(S.meta));for(const k of Object.keys(months))await metaRef.collection('months').doc(k).set({tx:months[k]});for(const k of old)if(!months[k])await metaRef.collection('months').doc(k).delete();setSync('cloud')}catch(e){setSync('offline')}}
   if(fromGd&&window.Android.adoptOpened)window.Android.adoptOpened();runRecurring();toast(t('importOk'));view='home';curM=latestMonth();render()},true)}
+async function webSave(fn,data,mime){try{const blob=new Blob([data],{type:mime||'text/plain'});const f=new File([blob],fn,{type:blob.type});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:fn});return true}catch(e){if(e&&e.name==='AbortError')return true}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return true}catch(e){return false}}
+const isWeb=()=>!window.Android&&!(window.claude&&window.claude.use)&&/^https?:/.test(location.protocol);
 async function doExport(){const data=backupData();const fn='masarif-backup-'+today()+'.json';
  if(window.Android&&window.Android.saveFile){window.Android.saveFile(fn,data);return}
  try{const dl=window.claude&&await window.claude.use('downloads');if(dl){await dl.save({filename:fn,data});return}}catch(e){}
- $('#exbox').innerHTML=`<textarea class="in" readonly style="margin-top:12px">${esc(data)}</textarea><button class="btn ghost sm" data-act="copyex">${t('copy')}</button>`}
+ if(isWeb()&&await webSave(fn,data,'application/json'))return;$('#exbox').innerHTML=`<textarea class="in" readonly style="margin-top:12px">${esc(data)}</textarea><button class="btn ghost sm" data-act="copyex">${t('copy')}</button>`}
 
 // ---------- bank SMS: paste, parse, review ----------
 const AR_DIG={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
@@ -1250,7 +1267,7 @@ async function rpCsv(){const r=rpBuild();const rows=[[r.title],[String(r.sub).re
  const data='﻿'+rows.map(x=>x.map(c=>{c=String(c??'');return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\n');const fn=`masarif-report-${RP.type}.csv`;
  try{const dl=window.claude&&await window.claude.use('downloads');if(dl){await dl.save({filename:fn,data});return}}catch(e){}
  if(window.Android&&window.Android.saveFile){window.Android.saveFile(fn,data);return}
- openSheet(fn,`<textarea class="in" readonly style="min-height:200px">${esc(data)}</textarea><button class="btn ghost sm" data-act="copysheet">${t('copy')}</button>`)}
+ if(isWeb()&&await webSave(fn,data,'text/csv'))return;openSheet(fn,`<textarea class="in" readonly style="min-height:200px">${esc(data)}</textarea><button class="btn ghost sm" data-act="copysheet">${t('copy')}</button>`)}
 const phOK=()=>{try{return !!(window.Android&&window.Android.smsGranted&&window.Android.smsGranted())}catch(e){return false}};
 const smsSeen=()=>{try{return new Set(JSON.parse(lsg('mm_sms_seen','[]')))}catch(e){return new Set()}};
 function markSeen(h){const s=smsSeen();s.add(h);lss('mm_sms_seen',JSON.stringify([...s].slice(-3000)))}
@@ -1693,6 +1710,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(act==='bkskip'){bulkApply(true);return}
  if(act==='sortskip'){sortSave(true);return}
  if(act==='cradd'){crForm(null);return}
+ if(act==='vstopw'){try{window._SR&&window._SR.stop()}catch(e){}return}
  if(act==='rppdf'){rpPdf();return}
  if(act==='rpcsv'){rpCsv();return}
  if(act==='rpreset'){RP={...RPDEF};rpSave();render();return}
@@ -1761,6 +1779,8 @@ $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)r
 document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';document.title=t('app');
 render();boot();
 }
+
+if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 </script>
 </body>
 </html>
