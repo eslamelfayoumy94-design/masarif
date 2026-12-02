@@ -1163,7 +1163,7 @@ function parseSms(raw){const s=raw.replace(/\s+/g,' ').trim();const o={raw:s,h:h
   if(fx){const cur=String(fx[1]||fx[4]).toUpperCase().replace('US$','USD').replace('$','USD').replace('€','EUR');const fa=num(fx[2]||fx[3]);const r=fxRate(cur);if(fa>0&&r>0){o.cur=cur;o.fa=fa;amt=Math.round(fa*r*(1+(+S.meta.fxFee||0)/100)*100)/100;o.fxNote=cur+' '+fmt(fa,2)+' × '+fmt(r,2)+((+S.meta.fxFee)?' + '+S.meta.fxFee+'%':'')}}}
  if(amt==null){const b=s.match(/(?:بمبلغ|مبلغ|amount of)\s*([\d,]+(?:\.\d+)?)/i);if(b)amt=num(b[1])}
  if(!(amt>0))return o;o.a=amt;o.ok=true;
- const bal=s.match(/(?:رصيدكم الحال[يى]|رصيدك الحال[يى]|الرصيد الحال[يى]|المتاح|balance is|available balance(?: is)?)\s*:?\s*(?:EGP|LE)?\s*([\d,]+(?:\.\d+)?)/i);if(bal)o.bal=num(bal[1]);const av=s.match(/(?:الحد المتاح|الرصيد المتاح|المبلغ المتاح|المتاح للاستخدام|المتاح|available (?:credit )?limit|available credit|available balance|avl\.? ?(?:lmt|limit|bal))\s*(?:is)?\s*:?\s*(?:EGP|LE|جم|جنيه)?\.?\s*([\d,]+(?:\.\d+)?)/i);if(av)o.avail=num(av[1]);
+ const bal=s.match(/(?:رصيدكم الحال[يى]|رصيدك الحال[يى]|الرصيد الحال[يى]|المتاح|balance is|available balance(?: is)?)\s*:?\s*(?:EGP|LE)?\s*([\d,]+(?:\.\d+)?)/i);if(bal)o.bal=num(bal[1]);const av=s.match(/(?:الحد المتاح|الرصيد المتاح|المبلغ المتاح|المتاح للاستخدام|المتاح|available (?:card |credit )?limit|available credit|available balance|avl\.? ?(?:lmt|limit|bal))\s*(?:is)?\s*:?\s*(?:EGP|LE|جم|جنيه)?\.?\s*([\d,]+(?:\.\d+)?)/i);if(av)o.avail=num(av[1]);
  o.limit=/limit/i.test(s);
  const exp=/خصم|charged|debited|purchase|شراء|سحب|withdraw|paid|دفع|تم سداد/i.test(s),inc=/إضافة|اضافة|إيداع|ايداع|credited|received|deposit|وارد|استلام/i.test(s);
  o.trf=/تحويل|transfer|\bipn\b|instapay|انستا ?باي|حوال[ةه]/i.test(s);
