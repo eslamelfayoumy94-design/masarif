@@ -437,17 +437,21 @@ function cardTx(c){return allTx().filter(x=>x.acc===c.id||x.to===c.id)}
 function billOf(c,C){const pays=[],lag=+c.lag||0,prevC=closeDate(c,shift(mkey(C),-1)),cut=addDays(C,-lag),pcut=addDays(prevC,-lag),T=cardTx(c);let bal=Number(c.open)||0,payAfter=0,after=0;const items=[];
  for(const x of T){const a=+x.a||0,isExp=x.t==='exp'&&x.acc===c.id,isIn=(x.t==='trf'&&x.to===c.id)||((x.t==='inc')&&x.acc===c.id),isOut=x.t==='trf'&&x.acc===c.id,isAdj=x.t==='adj'&&x.acc===c.id;
   const inCyc=isExp?x.d<=cut:x.d<=C;
+  if(isExp&&x.ip){if(x.d>C)payAfter-=a;else bal-=a;continue}
   if(inCyc){bal+=isExp||isOut?-a:a;if(isExp&&x.d>pcut)items.push(x)}else{if(isIn){payAfter+=a;pays.push(x)}if(isExp||isOut)after+=a;if(isAdj)after-=a}}
  const due=dueFor(c,C),dk=mkey(due),mine=S.meta.installments.filter(i=>(i.acc||'credit')===c.id),inst=[];
  for(const i of mine){if(i.pm===dk)inst.push({i,no:i.paid,paid:true,a:instMonthly(i)});else if(i.paid<i.months)inst.push({i,no:i.paid+1,paid:false,a:instMonthly(i)})}
- const purch=Math.max(0,-bal),credit=Math.max(0,bal),instT=inst.reduce((s0,x)=>s0+x.a,0),instUn=inst.filter(x=>!x.paid).reduce((s0,x)=>s0+x.a,0),purchRem=Math.max(0,purch-payAfter);
- const nextInst=mine.reduce((s0,i)=>s0+((i.pm===dk?i.paid<i.months:i.paid+1<i.months)?instMonthly(i):0),0);
- return {C,prevC,due,dk,purch,credit,pays,items:items.sort((a,b)=>b.d.localeCompare(a.d)),inst,instT,instUn,total:purch+instT,payAfter,purchRem,remaining:purchRem+instUn,paidAmt:Math.min(purch,payAfter)+(instT-instUn),
-  next:{C:closeDate(c,shift(mkey(C),1)),due:dueFor(c,closeDate(c,shift(mkey(C),1))),purch:after+Math.max(0,payAfter-purch)*-1,inst:nextInst}}}
+ const purch=Math.max(0,-bal),credit=Math.max(0,bal),instT=inst.reduce((s0,x)=>s0+x.a,0),instUn=inst.filter(x=>!x.paid).reduce((s0,x)=>s0+x.a,0),purchRem=Math.max(0,purch-payAfter),extra=Math.max(0,payAfter-purch);
+ const nInst=mine.filter(i=>i.pm===dk?i.paid<i.months:i.paid+1<i.months).map(i=>({i,no:i.pm===dk?i.paid+1:i.paid+2,a:instMonthly(i)})),nextInst=nInst.reduce((s0,x)=>s0+x.a,0);
+ return {C,prevC,due,dk,purch,credit,pays,items:items.sort((a,b)=>b.d.localeCompare(a.d)),inst,instT,instUn,total:purch+instT,payAfter,purchRem,remaining:Math.max(0,purchRem+instUn-extra),paidAmt:Math.min(purch+instUn,payAfter)+(instT-instUn),
+  next:{C:closeDate(c,shift(mkey(C),1)),due:dueFor(c,closeDate(c,shift(mkey(C),1))),purch:after-Math.max(0,extra-instUn),inst:nextInst,instList:nInst,items:T.filter(x=>x.t==='exp'&&x.acc===c.id&&!x.ip&&x.d>cut).sort((a,b)=>b.d.localeCompare(a.d))}}}
+function settleCard(c){const B=billOf(c,lastClose(c));if(!(B.instUn>0)||B.payAfter-B.purch<B.instUn-0.5)return false;const un=B.inst.filter(x=>!x.paid);
+ const d=(B.pays.map(x=>x.d).sort().pop())||today(),k=mkey(d);(S.months[k]=S.months[k]||[]).push({id:uid(),t:'exp',a:Math.round(B.instUn*100)/100,acc:c.id,d,cat:'2est',det:un.map(x=>x.i.name).join('، '),who:'me',ip:1});saveMonth(k);
+ for(const x of un){x.i.paid=Math.min(x.i.months,x.i.paid+1);x.i.pm=B.dk}saveMeta();return true}
 function cardInfo(c){const b=balances(),debt=Math.max(0,-(b[c.id]||0));const mine=S.meta.installments.filter(i=>(i.acc||'credit')===c.id);
  const ins=mine.filter(i=>i.paid<i.months),instM=ins.reduce((s,i)=>s+instMonthly(i),0),instL=mine.reduce((s,i)=>s+instLeft(i),0),lim=+c.limit||0;
  const B=billOf(c,lastClose(c)),td=today();let bill=B.remaining,due=B.due,est=false;
- if(B.due<td&&B.remaining<1){bill=Math.max(0,B.next.purch)+B.next.inst;due=B.next.due;est=true}
+ if(B.remaining<1&&B.total>0){bill=Math.max(0,B.next.purch)+B.next.inst;due=B.next.due;est=true}
  return {debt,ins,instM,instL,bill,total:debt+instL,lim,avail:lim-debt-instL,util:lim?Math.min(1,(debt+instL)/lim):0,due,B,est}}
 const gMonths=g=>[...Array(Math.max(0,+g.months||0))].map((_,i)=>shift(g.start||mkey(today()),i));
 function gInfo(g){const all=gMonths(g),tx=allTx();const paid=new Set([...all.slice(0,+g.prepaid||0),...tx.filter(x=>x.t==='trf'&&x.to===g.id&&x.gm).map(x=>x.gm)]);
@@ -665,7 +669,7 @@ const ico={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ico[k]}</svg>`;
 function renderTabs(){$('#tabs').innerHTML=['home','hist','add','inc','budget','more'].map(k=>k==='add'?`<button class="fab" data-tab="add" aria-label="${t('add')}">${svg('add')}</button>`:`<button data-tab="${k}" class="${view===k?'on':''}">${svg(k)}<span>${t(k==='inc'?'incomeT':k)}</span></button>`).join('')}
 function setLang(l){L=l;try{localStorage.setItem('mm_lang',l)}catch(e){}document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';document.title=t('app');render();if($('#sheet').classList.contains('open'))closeSheet()}
-function render(){if(PLOADED){savePending();syncReminders()}if(SYNCL&&SYNCL!==L)syncNative();$('#ttl').textContent=t('app');$('#eye').innerHTML=svg(HIDE?'eyeoff':'eye');$('#eye').setAttribute('aria-label',t('hideNums'));$('#undoBtn').textContent=t('undo');$('#lang').textContent=L==='ar'?'EN':'ع';setSync(mode==='cloud'?'cloud':ready?'local':'loading');renderTabs();
+function render(){try{for(const c of credits())settleCard(c)}catch(e){}if(PLOADED){savePending();syncReminders()}if(SYNCL&&SYNCL!==L)syncNative();$('#ttl').textContent=t('app');$('#eye').innerHTML=svg(HIDE?'eyeoff':'eye');$('#eye').setAttribute('aria-label',t('hideNums'));$('#undoBtn').textContent=t('undo');$('#lang').textContent=L==='ar'?'EN':'ع';setSync(mode==='cloud'?'cloud':ready?'local':'loading');renderTabs();
  $('#main').innerHTML=view==='home'?vHome():view==='hist'?vHist():view==='inc'?vIncome():view==='budget'?vBudget():vMore()}
 const toast=m=>{const e=$('#toast');e.textContent=m;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1600)};
 
@@ -753,7 +757,7 @@ function vGam(){const G=gams();
  <div class="kv"><span>${t('nextPay')}</span><b>${gi.next?esc(dlabel(ruleDate({day:g.payDay||1},gi.next))):t('paidAll')}</b></div>
  <div class="mgrid">${gi.all.map(k=>`<span class="mc ${gi.paid.has(k)?'paid':''} ${gi.turns.includes(k)?'turn':''}" title="${esc(mlabel(k))}">${esc(mshort(k))}</span>`).join('')}</div>
  <div class="btns">${gi.next?`<button class="btn sm" data-gpay="${esc(g.id)}">${t('payGam')}</button>`:''}${gi.nextTurn?`<button class="btn ghost sm" data-grecv="${esc(g.id)}">${t('receive')}</button>`:''}</div></div>`}).join('')||`<p class="empty">${t('noGam')}</p>`}`}
-function billBlock(c,ci){const B=ci.B,td=today(),dl=diffDays(td,B.due),T=B.total||1,pP=Math.round(B.purch/T*100),pI=100-pP;const nx=B.next,nxT=Math.max(0,nx.purch)+nx.inst;
+function billBlock(c,ci){if(ci.est)return nextBlock(c,ci);const B=ci.B,td=today(),dl=diffDays(td,B.due),T=B.total||1,pP=Math.round(B.purch/T*100),pI=100-pP;const nx=B.next,nxT=Math.max(0,nx.purch)+nx.inst;
  const st=B.remaining<1?`<b class="pos">${t('billPaid')}</b>`:dl<0?`<b class="neg">${t('billLate')} ${-dl} ${t('remDaysW')}</b>`:dl===0?`<b class="up">${t('remToday')}</b>`:`${t('remIn')} <span class="num">${dl}</span> ${t('remDaysW')}`;
  return `<p class="note" style="margin:0">${t('billOf')} ${esc(dlabel(B.due))} · ${t('stmtOn')} ${esc(dlabel(B.C))}</p>
  <div class="big2">${money(B.total)}</div><p class="note" style="margin-top:0">${st}${B.paidAmt>0&&B.remaining>=1?` · ${t('billRemain')} <b>${money(B.remaining)}</b>`:''}</p>
@@ -794,6 +798,13 @@ function calSave(cid){const c=accOf(cid),g=id=>$('#'+id),bill=calc(g('cl_b').val
  const av=g('cl_av').value.trim();if(av){for(const mk of Object.keys(S.months)){if(mk<mkey(C))continue;const arr=S.months[mk],n0=arr.length;S.months[mk]=arr.filter(x=>!(x.t==='adj'&&x.acc===c.id&&x.d>C));if(S.months[mk].length!==n0)saveMonth(mk)}const used=(+c.limit||0)-calc(av),ci=cardInfo(c),appUsed=ci.debt+ci.instL,d2=Math.round((used-appUsed)*100)/100;
   if(Math.abs(d2)>=0.01){const d=today(),k=mkey(d);(S.months[k]=S.months[k]||[]).push({id:uid(),t:'adj',a:-d2,acc:c.id,d,cat:'Adjustment',det:t('calGapDet')});saveMonth(k);msg=' · '+t('calGapAdded')+' '+fmt(d2,2)}}
  saveMeta();closeSheet();render();toast(t('calDone')+msg)}
+function nextBlock(c,ci){const B=ci.B,nx=B.next,P=Math.max(0,nx.purch),T=P+nx.inst,dl=diffDays(today(),nx.due),pP=T?Math.round(P/T*100):0,pI=T?100-pP:0;
+ return `<p class="note" style="margin:0">${t('billOf')} ${esc(dlabel(nx.due))} · ${t('stmtOn')} ${esc(dlabel(nx.C))} <span class="note">${t('soFar')}</span></p>
+ <div class="big2">${money(T)}</div><p class="note" style="margin-top:0">${t('remIn')} <span class="num">${dl}</span> ${t('remDaysW')}</p>
+ ${T>0?`<div class="splitbar"><i style="width:${pP}%;background:var(--acc)"></i><i style="width:${pI}%;background:#7c6f64"></i></div>`:''}
+ <div class="kv"><span><i class="gd" style="background:var(--acc)"></i>${t('billPurch')} <span class="note num">${pP}%</span></span><b>${money(P)}</b></div>
+ <div class="kv"><span><i class="gd" style="background:#7c6f64"></i>${t('billInst')} <span class="note num">${pI}%</span></span><b>${money(nx.inst)}</b></div>
+ ${nx.instList.map(x=>`<div class="kv sub"><span>${esc(x.i.name)} · ${t('instOf')} <span class="num">${x.no}</span> ${t('ofN')} <span class="num">${x.i.months}</span></span><b>${money(x.a)}</b></div>`).join('')}`}
 function vCard(){const C=credits();
  return `<div class="btns" style="margin:0 0 12px"><button class="btn ghost" data-act="addcard">+ ${t('addCard')}</button></div>
  ${C.map(c=>{const ci=cardInfo(c);return `<div class="card"><h2>${an(c.id)}${c.last4?` <span class="num note">··${esc(c.last4)}</span>`:''}<button class="mini" data-accedit="${esc(c.id)}" aria-label="edit">✎</button></h2>
@@ -860,7 +871,7 @@ function balForm(id){const cur=balances()[id]||0;
   let x;if(v.as==='inc'&&diff>0)x={t:'inc',a:diff,cat:INCC.includes(v.cat)?v.cat:'Other income'};else if(v.as==='exp'&&diff<0)x={t:'exp',a:-diff,cat:INCC.includes(v.cat)?'Other':v.cat,who:'me'};else x={t:'adj',a:diff,cat:'Adjustment'};
   Object.assign(x,{id:uid(),acc:id,d:today(),det:x.t==='adj'?t('adj'):''});const k=mkey(x.d);(S.months[k]=S.months[k]||[]).push(x);saveMonth(k)})}
 function payBillForm(cid){const c=accOf(cid),ci=cardInfo(c),src=S.meta.accounts.filter(a=>LIQ(a)&&!a.hidden);
- const B=ci.B,un=B.inst.filter(x=>!x.paid).map(x=>x.i);simpleForm(`${t('payBill')}: ${an(cid)}`,[{k:'from',l:t('acc'),sel:src.map(a=>[a.id,an(a.id)]),v:(src[0]||{}).id},{k:'a',l:t('billPurch'),num:1,v:Math.round((B.due<today()&&B.remaining<1?ci.debt:B.purchRem)*100)/100},
+ const B=ci.B,un=B.inst.filter(x=>!x.paid).map(x=>x.i);simpleForm(`${t('payBill')}: ${an(cid)}`,[{k:'from',l:t('acc'),sel:src.map(a=>[a.id,an(a.id)]),v:(src[0]||{}).id},{k:'a',l:t('billPurch'),num:1,v:Math.round((ci.est?Math.max(0,B.next.purch):B.purchRem)*100)/100},
   ...(un.length?[{k:'inst',l:`${t('instThis')}: ${un.map(i=>esc(i.name)+' '+fmt(instMonthly(i))).join('، ')}`,opts:[['1',t('yes')],['0',t('skip')]],v:'1'}]:[]),{k:'d',l:t('date'),type:'date',v:today()}],v=>{
   const d=v.d||today(),k=mkey(d),arr=S.months[k]=S.months[k]||[];if(+v.a>0)arr.push({id:uid(),t:'trf',a:Math.round(+v.a*100)/100,acc:v.from,to:cid,d,cat:'',det:''});
   if(v.inst==='1')for(const i of un){arr.push({id:uid(),t:'exp',a:Math.round(instMonthly(i)*100)/100,acc:v.from,d,cat:'2est',det:i.name,who:'me'});i.paid=Math.min(i.months,i.paid+1);i.pm=B.dk;addSub('2est',i.name)}
