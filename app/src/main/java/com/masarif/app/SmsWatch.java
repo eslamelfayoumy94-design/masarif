@@ -123,6 +123,15 @@ public class SmsWatch extends BroadcastReceiver {
                 }
             }
         }
+        // card/account numbers the user chose to ignore (no linked account in the message)
+        JSONArray ign = cfg.optJSONArray("ign");
+        if (accNames.isEmpty() && ign != null && ign.length() > 0) {
+            Matcher im = Pattern.compile("(\\d{3,})").matcher(s);
+            while (im.find()) {
+                String n = im.group(1);
+                for (int i = 0; i < ign.length(); i++) { String c = ign.optString(i, ""); if (c.length() >= 3 && n.endsWith(c)) return; }
+            }
+        }
         String accText = android.text.TextUtils.join(" → ", accNames);
 
         // a rule whose keyword appears in the message
