@@ -452,7 +452,8 @@ function cardInfo(c){const b=balances(),debt=Math.max(0,-(b[c.id]||0));const min
  const ins=mine.filter(i=>i.paid<i.months),instM=ins.reduce((s,i)=>s+instMonthly(i),0),instL=mine.reduce((s,i)=>s+instLeft(i),0),lim=+c.limit||0;
  const B=billOf(c,lastClose(c)),td=today();let bill=B.remaining,due=B.due,est=false;
  if(B.remaining<1&&B.total>0){bill=Math.max(0,B.next.purch)+B.next.inst;due=B.next.due;est=true}
- return {debt,ins,instM,instL,bill,total:debt+instL,lim,avail:lim-debt-instL,util:lim?Math.min(1,(debt+instL)/lim):0,due,B,est}}
+ const hold=!est&&B.remaining>=1?B.instUn:0;// the bank holds this bill's installments twice until it is paid
+ return {debt,ins,instM,instL,bill,total:debt+instL,lim,avail:lim-debt-instL-hold,hold,util:lim?Math.min(1,(debt+instL+hold)/lim):0,due,B,est}}
 const gMonths=g=>[...Array(Math.max(0,+g.months||0))].map((_,i)=>shift(g.start||mkey(today()),i));
 function gInfo(g){const all=gMonths(g),tx=allTx();const paid=new Set([...all.slice(0,+g.prepaid||0),...tx.filter(x=>x.t==='trf'&&x.to===g.id&&x.gm).map(x=>x.gm)]);
  const unpaid=all.filter(k=>!paid.has(k)),turns=(g.turns||[]).slice().sort(),recv=new Set(tx.filter(x=>x.t==='trf'&&x.acc===g.id&&x.gp).map(x=>x.gp));
@@ -784,7 +785,7 @@ function calForm(cid){const c=accOf(cid),ci=cardInfo(c),C=lastClose(c),mine=S.me
  ${mine.length?`<label class="f">${t('calInstNo')}</label>${mine.map(i=>`<div class="kv"><span>${esc(i.name)} · ${money(instMonthly(i))} · ${t('ofN')} ${i.months}</span><input class="in num" data-cli="${esc(i.id)}" inputmode="numeric" style="width:70px;direction:ltr;text-align:center" value="${i.pm===mkey(dueFor(c,C))?i.paid:i.paid+1}"></div>`).join('')}`:''}
  <label class="f">${t('calAvail')}</label><input class="in num" id="cl_av" inputmode="decimal" style="direction:ltr" placeholder="${t('optional')}">
  <label class="f">${t('limit')}</label><input class="in num" id="cl_lim" inputmode="decimal" style="direction:ltr" value="${c.limit||''}">
- <label class="chk"><input type="checkbox" id="cl_paid"> ${t('calAlreadyPaid')}</label>
+ <label class="chk"><input type="checkbox" id="cl_paid" ${billOf(c,C).remaining<1&&billOf(c,C).total>0?'checked':''}> ${t('calAlreadyPaid')}</label>
  <div id="cl_res"></div><div class="btns"><button class="btn acc" data-act="calsave" data-cid="${esc(c.id)}">${t('save')}</button></div>`)}
 function calSave(cid){const c=accOf(cid),g=id=>$('#'+id),bill=calc(g('cl_b').value||'0'),pr=snap();
  c.stmtDay=+g('cl_sd').value||0;const lim=calc(g('cl_lim').value||'0');if(lim>0)c.limit=lim;
@@ -795,7 +796,7 @@ function calSave(cid){const c=accOf(cid),g=id=>$('#'+id),bill=calc(g('cl_b').val
  const adj=Math.round(((-target)-(-B0.purch))*100)/100;
  if(Math.abs(adj)>=0.01){const k=mkey(C);(S.months[k]=S.months[k]||[]).push({id:uid(),t:'adj',a:adj,acc:c.id,d:C,cat:'Adjustment',det:t('calAdjDet')});saveMonth(k)}
  c.cal={C,bill,at:Date.now()}}
- const av=g('cl_av').value.trim();if(av){for(const mk of Object.keys(S.months)){if(mk<mkey(C))continue;const arr=S.months[mk],n0=arr.length;S.months[mk]=arr.filter(x=>!(x.t==='adj'&&x.acc===c.id&&x.d>C));if(S.months[mk].length!==n0)saveMonth(mk)}const used=(+c.limit||0)-calc(av),ci=cardInfo(c),appUsed=ci.debt+ci.instL,d2=Math.round((used-appUsed)*100)/100;
+ const av=g('cl_av').value.trim();if(av){for(const mk of Object.keys(S.months)){if(mk<mkey(C))continue;const arr=S.months[mk],n0=arr.length;S.months[mk]=arr.filter(x=>!(x.t==='adj'&&x.acc===c.id&&x.d>C));if(S.months[mk].length!==n0)saveMonth(mk)}const used=(+c.limit||0)-calc(av),ci=cardInfo(c),appUsed=ci.debt+ci.instL+ci.hold,d2=Math.round((used-appUsed)*100)/100;
   if(Math.abs(d2)>=0.01){const d=today(),k=mkey(d);(S.months[k]=S.months[k]||[]).push({id:uid(),t:'adj',a:-d2,acc:c.id,d,cat:'Adjustment',det:t('calGapDet')});saveMonth(k);msg=' · '+t('calGapAdded')+' '+fmt(d2,2)}}
  saveMeta();closeSheet();render();toast(t('calDone')+msg)}
 function nextBlock(c,ci){const B=ci.B,nx=B.next,P=Math.max(0,nx.purch),T=P+nx.inst,dl=diffDays(today(),nx.due),pP=T?Math.round(P/T*100):0,pI=T?100-pP:0;
@@ -1560,7 +1561,7 @@ function smsCommit(i,silent){const x=SM[i];if(!x||x.bad)return false;const a=num
  const k=mkey(tx.d);(S.months[k]=S.months[k]||[]).push(tx);saveMonth(k);
  const own=x.t==='trf'&&x.dir==='in'?x.to:x.acc;// the account the message is about
  S.meta.smsAcc=S.meta.smsAcc||{};if(x.key)S.meta.smsAcc[x.key]=own;
- if(x.avail!=null&&own&&atype(accOf(own)||{})==='credit'){const ca=accOf(own),lim=+ca.limit||0;if(lim>0){const instL=S.meta.installments.filter(i=>(i.acc||'credit')===own).reduce((a,i)=>a+instLeft(i),0);S.meta.bankBal=S.meta.bankBal||{};const pv=S.meta.bankBal[own];const ts=x.dtms||Date.now();if(!pv||ts>=(pv.ts||0))S.meta.bankBal[own]={bal:Math.round(-(lim-x.avail-instL)*100)/100,ts,d:x.d,card:1,avail:x.avail}}}
+ if(x.avail!=null&&own&&atype(accOf(own)||{})==='credit'){const ca=accOf(own),lim=+ca.limit||0;if(lim>0){const instL=S.meta.installments.filter(i=>(i.acc||'credit')===own).reduce((a,i)=>a+instLeft(i),0);S.meta.bankBal=S.meta.bankBal||{};const pv=S.meta.bankBal[own];const ts=x.dtms||Date.now();const hold=cardInfo(ca).hold||0;if(!pv||ts>=(pv.ts||0))S.meta.bankBal[own]={bal:Math.round(-(lim-x.avail-instL-hold)*100)/100,ts,d:x.d,card:1,avail:x.avail}}}
  if(x.bal!=null&&!x.limit&&!x.rec&&own&&atype(accOf(own)||{})!=='credit'){S.meta.bankBal=S.meta.bankBal||{};const pv=S.meta.bankBal[own];const ts=x.dtms||Date.now();if(!pv||ts>=(pv.ts||0))S.meta.bankBal[own]={bal:x.bal,ts,d:x.d}}
  const mk=normM(x.mer);if(mk){S.meta.merchants=S.meta.merchants||{};S.meta.merchants[mk]={t:x.t,cat:tx.cat,det:tx.det,who:tx.who,acc:x.key?undefined:own}}
  if(x.rec&&x.bal!=null){const diff=Math.round((x.bal-(balances()[x.acc]||0))*100)/100;if(diff){const ad={id:uid(),t:'adj',a:diff,acc:x.acc,d:tx.d,cat:'Adjustment',det:t('adj')};(S.months[k]=S.months[k]||[]).push(ad);saveMonth(k)}}
