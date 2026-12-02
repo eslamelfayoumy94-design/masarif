@@ -200,7 +200,7 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 .rpsvg{width:100%;height:auto;display:block;color:var(--ink,currentColor)}.rpch{margin:6px 0}
 .rpk{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:4px 0 10px}.rpk div{border:1px solid var(--line,#e7e5e4);border-radius:12px;padding:8px 10px}.rpk span{display:block;font-size:12px;opacity:.7}.rpk b{font-size:17px}
 .rptw{overflow-x:auto;margin-top:8px}.rpt{width:100%;border-collapse:collapse;font-size:13px}.rpt th,.rpt td{padding:7px 5px;border-bottom:1px solid var(--line,#e7e5e4);text-align:start;white-space:nowrap}.rpt th{font-size:11.5px;opacity:.7;font-weight:600}.rpt .n{text-align:end}.rpt tr.tot td{font-weight:700;border-top:2px solid currentColor}
-.rvb .btn,.rvb .mini{white-space:nowrap;flex-shrink:0}.rvb{flex-wrap:wrap;row-gap:8px}.rvb>.note{flex:1 1 150px;min-width:0}.rvb>span:last-child{margin-inline-start:auto}.splitbar{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:8px 0;background:var(--line)}.splitbar i{display:block;height:100%}.kv.sub{padding-inline-start:14px;font-size:13px;opacity:.85}.rpf{margin-top:10px}.rpf summary{cursor:pointer;font-weight:600;padding:6px 0}
+.rvb .btn,.rvb .mini{white-space:nowrap;flex-shrink:0}.rvb{flex-wrap:wrap;row-gap:8px}.rvb>.note{flex:1 1 150px;min-width:0}.rvb>span:last-child{margin-inline-start:auto}.cmpb{display:block;width:100%;background:none;border:0;padding:0;text-align:start;color:inherit;font:inherit;cursor:pointer}.splitbar{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:8px 0;background:var(--line)}.splitbar i{display:block;height:100%}.kv.sub{padding-inline-start:14px;font-size:13px;opacity:.85}.rpf{margin-top:10px}.rpf summary{cursor:pointer;font-weight:600;padding:6px 0}
 </style>
 </head>
 <body>
@@ -912,7 +912,7 @@ function moveSub(from,n,to){const gf=grp(from),gt=grp(to);if(!gf||!gt||from===to
 function budChart(k,yr){const sp=grpSpend(k,yr),inc=yr?allTx().filter(x=>x.t==='inc'&&x.d.startsWith(k.slice(0,4))).reduce((s,x)=>s+x.a,0):monthSum(k,'inc');
  const gs=(S.meta.groups||[]).map(g=>({id:g.id,b:yr?gBudY(g,k.slice(0,4)):gBud(g,k),s:sp[g.id]||0})).filter(x=>x.b||x.s).sort((a,b)=>Math.max(b.b,b.s)-Math.max(a.b,a.s)).slice(0,10);
  const mx=Math.max(1,...gs.map(x=>Math.max(x.b,x.s)));
- return gs.map(x=>`<div class="cmp"><div class="t"><span><i class="gd" style="background:${gColor(x.id)}"></i>${esc(cn(x.id))}</span><span>${money(x.s)}${x.b?' / '+money(x.b):''} · ${pctTxt(x.s,x.b,inc)}</span></div><div class="bar thin"><i class="gb" style="width:${x.b/mx*100}%"></i></div><div class="bar thin"><i class="${x.b&&x.s>x.b?'over':''}" style="width:${x.s/mx*100}%"></i></div></div>`).join('')||`<p class="note">—</p>`}
+ return gs.map(x=>`<button class="cmp cmpb" data-gh="${esc(x.id)}" data-k="${yr?'':k}"><div class="t"><span><i class="gd" style="background:${gColor(x.id)}"></i>${esc(cn(x.id))}</span><span>${money(x.s)}${x.b?' / '+money(x.b):''} · ${pctTxt(x.s,x.b,inc)}</span></div><div class="bar thin"><i class="gb" style="width:${x.b/mx*100}%"></i></div><div class="bar thin"><i class="${x.b&&x.s>x.b?'over':''}" style="width:${x.s/mx*100}%"></i></div></button>`).join('')||`<p class="note">—</p>`}
 function txRow(x){const sign=x.t==='exp'?-1:x.t==='trf'?0:1;
  const title=x.t==='trf'?`${an(x.acc)} ← ${an(x.to)}`:esc(x.det||cn(x.cat));
  const meta=x.t==='trf'?t('trf'):`${esc(cn(x.cat))}${x.t==='exp'&&x.who&&x.who!=='me'?' · '+esc(pn(x.who)):''} · ${an(x.acc)}`;
@@ -1652,6 +1652,7 @@ async function excelToData(buf){const sheet=await readWorkbook(buf);const ex=awa
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if('close' in d)return closeSheet();
  if(d.tab){if(d.tab==='add')return txForm();if(sub==='review')sub=hasPh()?'crules':'sms';view=d.tab;if(view!=='home')curM=view==='hist'||view==='budget'?curM:curM;histN=60;render();scrollTo(0,0);return}
+ if(d.gh){view='hist';fCat=d.gh;fAcc='';fWho='';if(d.k)curM=d.k;histN=60;render();scrollTo(0,0);return}
  if(d.accf){closeSheet();view='hist';fAcc=d.accf;fCat='';render();scrollTo(0,0);return}
  if(d.m){curM=shift(curM,+d.m);histN=60;fCat='';render();return}
  if(d.fa!==undefined){fAcc=d.fa;render();return}
