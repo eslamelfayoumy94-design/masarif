@@ -48,6 +48,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final int PICK_FILE = 1, VOICE = 2, CREATE_BACKUP = 3, OPEN_BACKUP = 4, REQ_SMS = 10, AUTH = 21;
     private boolean wantAdd = false, wantReview = false;
+    private String wantSms = null;
     private WebView printView;
     private boolean pageReady = false;
     private static java.lang.ref.WeakReference<MainActivity> live;
@@ -70,6 +71,7 @@ public class MainActivity extends Activity {
         live = new java.lang.ref.WeakReference<>(this);
         wantAdd = getIntent() != null && getIntent().getBooleanExtra("add", false);
         wantReview = getIntent() != null && getIntent().getBooleanExtra("review", false);
+        wantSms = smsOf(getIntent());
         Remind.schedule(this);
         web = new WebView(this);
         setContentView(web);
@@ -89,6 +91,7 @@ public class MainActivity extends Activity {
                 pageReady = true;
                 view.evaluateJavascript("window.onAndroidResume&&window.onAndroidResume()", null);
                 if (wantAdd) { wantAdd = false; view.postDelayed(() -> toPage("add", "1"), 900); }
+                if (wantSms != null) { final String m = wantSms; wantSms = null; wantReview = false; view.postDelayed(() -> toPage("opensms", m), 1200); }
                 if (wantReview) { wantReview = false; view.postDelayed(() -> toPage("review", "1"), 1200); }
             }
 
@@ -131,9 +134,20 @@ public class MainActivity extends Activity {
         if (intent != null && intent.getBooleanExtra("add", false)) {
             if (pageReady) web.postDelayed(() -> toPage("add", "1"), 300); else wantAdd = true;
         }
-        if (intent != null && intent.getBooleanExtra("review", false)) {
+        String m = smsOf(intent);
+        if (m != null) {
+            if (pageReady) web.postDelayed(() -> toPage("opensms", m), 800); else wantSms = m;
+        } else if (intent != null && intent.getBooleanExtra("review", false)) {
             if (pageReady) web.postDelayed(() -> toPage("review", "1"), 800); else wantReview = true;
         }
+    }
+
+    /** The bank message a notification was opened from, as JSON for the page. */
+    private static String smsOf(Intent i) {
+        if (i == null || i.getStringExtra("smsb") == null) return null;
+        try {
+            return new JSONObject().put("b", i.getStringExtra("smsb")).put("dt", i.getLongExtra("smsdt", 0)).put("f", i.getStringExtra("smsf")).toString();
+        } catch (Exception e) { return null; }
     }
 
     /** Each time the app comes back to the front, the page may read new bank messages. */

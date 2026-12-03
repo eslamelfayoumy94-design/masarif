@@ -163,7 +163,7 @@ public class SmsWatch extends BroadcastReceiver {
             nm.createNotificationChannel(ch);
         }
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-        Intent open = new Intent(ctx, MainActivity.class).putExtra("review", hit == null).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Intent open = new Intent(ctx, MainActivity.class).putExtra("review", hit == null).putExtra("smsb", s).putExtra("smsdt", when).putExtra("smsf", from == null ? "" : from).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent openPi = PendingIntent.getActivity(ctx, nid, open, flags);
 
         android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26
