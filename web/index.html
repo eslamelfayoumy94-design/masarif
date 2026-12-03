@@ -516,6 +516,7 @@ const alDis=()=>{try{return JSON.parse(lsg('mm_aldis','[]'))||[]}catch(e){return
 const alKey=a=>{const x=mkey(today())+'|'+String(a.txt).replace(/<[^>]*>/g,'');let h=0;for(let i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))|0;return 'a'+(h>>>0).toString(36)};
 function alerts(){const out=[],td=today(),k=mkey(td),sp=grpSpend(k);
  for(const g of S.meta.groups||[]){const b=gBud(g,k),s=sp[g.id]||0;if(b&&s/b>=.8)out.push({lvl:s>b?'r':'y',txt:`${esc(cn(g.id))}: ${fmt(s/b*100)}% ${t('ofBudget')}`,at:'data-tab="budget"'})}
+ for(const g of S.meta.groups||[]){const ss=subSpend(k,g.id);for(const x of g.subs||[]){const b=bAt(x,k),s1=ss[x.n]||0;if(b&&s1/b>=.8)out.push({lvl:s1>b?'r':'y',txt:`${esc(x.n)} <span style="opacity:.7">(${esc(cn(g.id))})</span>: ${fmt(s1/b*100)}% ${t('ofBudget')}`,at:'data-tab="budget"'})}}
  for(const c of credits()){const ci=cardInfo(c),dd=diffDays(td,ci.due);if(ci.bill>0&&dd<=3)out.push({lvl:'r',txt:`${an(c.id)} · ${t('billDue')} ${money(ci.bill)} · ${esc(dlabel(ci.due))}`,at:`data-paybill="${esc(c.id)}"`})}
  for(const g of gams()){const gi=gInfo(g);const m=gi.unpaid.find(x=>x<=k);if(m){const d=ruleDate({day:g.payDay||1},m);if(d<=addDays(td,3))out.push({lvl:d<td?'r':'y',txt:`${an(g.id)} · ${t('payGam')} ${money(+g.monthly||0)} · ${esc(dlabel(d))}`,at:`data-gpay="${esc(g.id)}" data-gm="${esc(m)}"`})}}
  for(const x of subsList())if(x.up&&diffDays(x.last.d,td)<=10)out.push({lvl:'y',txt:`▲ ${esc(x.name)}: ${t('subsUp')} ${fmt(x.prev.a)} → ${fmt(x.last.a)}`,at:'data-sub2="subs"'});
@@ -696,6 +697,8 @@ let REMSIG='';
 function budNotify(){if(!window.Android||!window.Android.notifyNow||S.meta.budNotify===false)return;const k=mkey(today()),sp=grpSpend(k);let st={};try{st=JSON.parse(lsg('mm_budn','{}'))||{}}catch(e){}if(st.k!==k)st={k};
  for(const g of S.meta.groups||[]){const b=gBud(g,k),s0=sp[g.id]||0;if(!b)continue;const lv=s0>=b?100:s0>=b*.8?80:0;if(lv>(st[g.id]||0)){st[g.id]=lv;
   try{window.Android.notifyNow('bud|'+g.id+'|'+k+'|'+lv,(lv>=100?'🔴 ':'🟡 ')+t('budNT')+' '+cn(g.id)+' · '+fmt(s0/b*100)+'%',t('budNSpent')+' '+fmt(s0)+' '+t('budNOf')+' '+fmt(b)+' EGP')}catch(e){}}}
+ for(const g of S.meta.groups||[]){const ss=subSpend(k,g.id);for(const x of g.subs||[]){const b=bAt(x,k),s0=ss[x.n]||0;if(!b)continue;const lv=s0>=b?100:s0>=b*.8?80:0,key=g.id+'›'+x.n;if(lv>(st[key]||0)){st[key]=lv;
+  try{window.Android.notifyNow('bud|'+key+'|'+k+'|'+lv,(lv>=100?'🔴 ':'🟡 ')+t('budNT')+' '+x.n+' ('+cn(g.id)+') · '+fmt(s0/b*100)+'%',t('budNSpent')+' '+fmt(s0)+' '+t('budNOf')+' '+fmt(b)+' EGP')}catch(e){}}}}
  lss('mm_budn',JSON.stringify(st))}
 let WSIG='';
 function syncWidget(){if(!window.Android||!window.Android.setWidget)return;const T0=totals(),td=today();let nx=null;
