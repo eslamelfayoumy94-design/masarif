@@ -967,7 +967,7 @@ function moveSub(from,n,to){const gf=grp(from),gt=grp(to);if(!gf||!gt||from===to
 
 function budChart(k,yr){const sp=grpSpend(k,yr),inc=yr?allTx().filter(x=>x.t==='inc'&&x.d.startsWith(k.slice(0,4))).reduce((s,x)=>s+x.a,0):monthSum(k,'inc');
  const all=(S.meta.groups||[]).map(g=>({id:g.id,b:yr?gBudY(g,k.slice(0,4)):gBud(g,k),s:sp[g.id]||0}));
- const gs=all.filter(x=>x.b>0).sort((a,b)=>Math.max(b.b,b.s)-Math.max(a.b,a.s)),ob=all.filter(x=>!(x.b>0)&&x.s>0).sort((a,b)=>b.s-a.s),obT=ob.reduce((s,x)=>s+x.s,0);
+ const gs=all.filter(x=>x.b>0&&x.s>0).sort((a,b)=>Math.max(b.b,b.s)-Math.max(a.b,a.s)),ob=all.filter(x=>!(x.b>0)&&x.s>0).sort((a,b)=>b.s-a.s),obT=ob.reduce((s,x)=>s+x.s,0);
  const mx=Math.max(1,...gs.map(x=>Math.max(x.b,x.s)),...ob.map(x=>x.s));
  const row=x=>{const p=x.b?x.s/x.b:0,c=p>=1?'over':p>=.8?'w':'g';return `<button class="bc cmpb" data-gh="${esc(x.id)}" data-k="${yr?'':k}">${gChip(x.id,'sm')}<span class="bd"><span class="t"><b>${esc(cn(x.id))}</b><span>${[money(x.s)+(x.b?' / '+money(x.b):''),pctTxt(x.s,x.b,inc)].filter(Boolean).join(' · ')}</span></span>${x.b?`<span class="bar"><i class="${c}" style="width:${Math.min(100,p*100)}%"></i></span>`:''}</span></button>`};
  return (gs.map(row).join('')||`<p class="note">${t('noBudM')}</p>`)+(obT?`<details class="oob"><summary><span>${t('oob')}</span><b>${money(obT)}</b></summary>${ob.map(row).join('')}</details>`:'')}
