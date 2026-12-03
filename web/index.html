@@ -393,7 +393,12 @@ const tl=(c,l,v,sm,ic)=>`<div class="mt3 ${c}"><span>${ic?svgI(ic):''}${l}</span
 function insDup(x){if(x.t!=='ins'||x.ip)return false;const a=accOf(x.acc);if(!a||atype(a)==='credit')return false;const k=mkey(x.d);return allTx().some(y=>y.t==='ins'&&y.ip&&y.ipk===k)}
 function salBillSheet(k){const M=salM(k),over=M.billT?M.paid-M.billT:0,seen={},sus=new Set();
  for(const x of M.items){const key=[x.t,Math.round(x.a*100),x.d,x.acc].join('|');if(seen[key])sus.add(String(x.id));else seen[key]=1}
- if(over>1)for(const x of M.items)if(Math.abs(x.a-over)<1)sus.add(String(x.id));
+ if(over>1&&!sus.size){const one=M.items.filter(x=>Math.abs(x.a-over)<1);if(one.length)sus.add(String(one[0].id));else{
+  // several entries (e.g. installments paid one by one) that add up to the extra amount
+  const IM=new Set(S.meta.installments.map(i=>Math.round(instMonthly(i)))),C=M.items.filter(x=>x.a<over+1).slice(0,16);let best=null;
+  for(let m=1;m<(1<<C.length);m++){let sm=0,n=0,hit=0;for(let b=0;b<C.length;b++)if(m&(1<<b)){sm+=C[b].a;n++;if(IM.has(Math.round(C[b].a))||C[b].t==='ins')hit++}
+   if(Math.abs(sm-over)<1){const sc=hit*10-n;if(!best||sc>best.sc)best={m,sc}}}
+  if(best)for(let b=0;b<C.length;b++)if(best.m&(1<<b))sus.add(String(C[b].id))}}
  const showAll=!sus.size&&over>1;
  const row=(x,dup)=>{const isI=x.t==='ins',canDel=dup||sus.has(String(x.id))||showAll;return `<div class="sbr ${canDel&&!showAll?'sus':''}"><span class="gi" style="--c:${isI?'#6D28D9':'#4338CA'}">${svgI(isI?'cal':'swap')}</span><span class="d"><b>${isI?esc(x.det||t('instT')):an(x.acc)+' ← '+an(x.to)}</b><span>${esc(dlabel(x.d))} · ${isI?t('instT')+' · '+an(x.acc):t('trf')}${canDel&&!showAll?' · <b class="over-t">'+t('salSus')+'</b>':''}</span></span><b class="num">${money(x.a)}</b>${canDel?`<button class="mini sbdel" data-sbdel="${esc(x.id)}" data-k="${k}" aria-label="${t('del')}">${svgI('trash',16)} ${t('del')}</button>`:''}</div>`};
  openSheet(t('salPaid')+' · '+mlabel(k),`${M.billT?`<div class="kv"><span>${t('salBillT')}</span><b>${money(M.billT)}</b></div>`:''}<div class="kv"><span>${t('salPaidT')}</span><b class="${over>1?'over-t':''}">${money(M.paid)}</b></div>
