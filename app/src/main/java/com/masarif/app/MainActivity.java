@@ -269,11 +269,11 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
     }
 
-    /** Back closes an open sheet inside the app first; otherwise it leaves the app. */
+    /** Back closes an open sheet, then an open section of More, then returns to Home; from Home it leaves the app. */
     @Override
     public void onBackPressed() {
         web.evaluateJavascript(
-            "(function(){var s=document.getElementById('sheet');if(s&&s.classList.contains('open')){s.classList.remove('open');return '1'}return '0'})()",
+            "(function(){try{if(window.mmBack&&window.mmBack())return '1'}catch(e){}var s=document.getElementById('sheet');if(s&&s.classList.contains('open')){s.classList.remove('open');return '1'}return '0'})()",
             value -> { if (!"\"1\"".equals(value)) finish(); });
     }
 
