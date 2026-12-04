@@ -605,10 +605,10 @@ function salPick(id){const old=getSalAcc();S.meta.salAcc=id;saveMeta();const P=a
  const yr=String(new Date().getFullYear()),PY=P.filter(x=>x.d.slice(0,4)===yr);
  openSheet(t('salAccT'),`<p style="margin-top:0">${t('salAccQ').replace('{a}',esc(an(id))).replace('{n}',P.length)}</p><p class="note">${t('salAccW')}</p><div class="btns" style="flex-direction:column;gap:8px"><button class="btn" data-salmove="none" data-to="${esc(id)}">${t('salMvNone')}</button>${PY.length&&PY.length<P.length?`<button class="btn ghost" data-salmove="year" data-to="${esc(id)}">${t('salMvYear').replace('{n}',PY.length).replace('{y}',yr)}</button>`:''}<button class="btn ghost" data-salmove="all" data-to="${esc(id)}">${t('salMvAll').replace('{n}',P.length)}</button></div>`)}
 function salMove(mode,id){if(mode!=='none'){const yr=String(new Date().getFullYear()),ks=new Set();for(const x of allTx()){if(x.t==='inc'&&x.cat==='Salary'&&x.acc!==id&&(mode==='all'||x.d.slice(0,4)===yr)){x.acc=id;ks.add(mkey(x.d))}}ks.forEach(k=>saveMonth(k));toast(t('salMoved'))}else toast(t('salAccDone').replace('{a}',an(id)));closeSheet();render()}
-function balUpTo(d){const b={};for(const a of S.meta.accounts)b[a.id]=Number(a.open)||0;
- for(const x of allTx()){if(x.d>d)continue;const a=+x.a||0;
-  if(x.t==='exp'||x.t==='ins')b[x.acc]=(b[x.acc]||0)-a;else if(x.t==='inc'||x.t==='adj')b[x.acc]=(b[x.acc]||0)+a;
-  else if(x.t==='trf'){b[x.acc]=(b[x.acc]||0)-a;b[x.to]=(b[x.to]||0)+a}}return b}
+function balUpTo(d){const b=balances();
+ for(const x of allTx()){if(x.d<=d||x.t==='adj')continue;const a=+x.a||0;
+  if(x.t==='exp'||x.t==='ins')b[x.acc]=(b[x.acc]||0)+a;else if(x.t==='inc')b[x.acc]=(b[x.acc]||0)-a;
+  else if(x.t==='trf'){b[x.acc]=(b[x.acc]||0)+a;b[x.to]=(b[x.to]||0)-a}}return b}
 const mEnd=k=>{const [y,m]=k.split('-').map(Number);return k+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0')};
 function msData(k){const p=shift(k,-1),pp=shift(k,-2),E=balUpTo(mEnd(p)),B0=balUpTo(mEnd(pp)),ty=a=>atype(a);
  const liqA=S.meta.accounts.filter(a=>!a.hidden&&!['credit','gam3ya','savings'].includes(ty(a))),savA=S.meta.accounts.filter(a=>!a.hidden&&ty(a)==='savings');
