@@ -35,12 +35,61 @@ jobs:
             masarif.apk
             masarif-lite.apk
 
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build Windows app
+        shell: bash
+        run: |
+          mkdir -p desktop/dist
+          cp web/index.html desktop/dist/index.html
+          npm install -g @tauri-apps/cli@^2
+          cd desktop/src-tauri
+          tauri build
+          cp target/release/bundle/nsis/*-setup.exe ../../Masarif-Setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masarif-desktop
+          path: Masarif-Setup.exe
+
+  release:
+    needs: [build, desktop]
+    if: ${{ always() && needs.build.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Desktop version
+        id: v
+        run: echo "v=$(python3 -c "import json;print(json.load(open('desktop/src-tauri/tauri.conf.json'))['version'])")" >> "$GITHUB_OUTPUT"
+
       - name: Publish download link
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
           name: Masarif ${{ github.run_number }}
+          body: "desktop=${{ steps.v.outputs.v }}"
           files: |
-            masarif.apk
-            masarif-lite.apk
+            out/masarif.apk
+            out/masarif-lite.apk
+            out/Masarif-Setup.exe
+          fail_on_unmatched_files: false
           make_latest: true
