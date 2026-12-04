@@ -411,6 +411,19 @@ header.top{background:var(--bg)}header.top .pill{width:40px;height:40px;border-r
 /* settings groups */
 .sgrp{margin-bottom:12px}.sgrp>summary{list-style:none;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 2px 10px rgba(23,43,101,.04)}.sgrp>summary::-webkit-details-marker{display:none}.sgrp>summary .shi{width:36px;height:36px;border-radius:11px;background:var(--pas);color:var(--pa);display:grid;place-items:center;flex:none}.sgrp>summary .sgtt{flex:none}.sgrp>summary .sgn{flex:1;min-width:0;font-size:11px;color:var(--mute);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sgrp>summary .chv{color:var(--pa);transition:transform .15s}.sgrp[open]>summary .chv{transform:rotate(-90deg)}.sgrp[open]>summary{margin-bottom:10px}
 .sgrp .card{margin-inline:0}
+
+header.top{display:flex!important;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:12px 16px;position:sticky}
+header.top .ttlb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:46%;pointer-events:none}
+header.top .ttlb h1{font-size:21px;white-space:nowrap}header.top .ttlb .sync{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+header.top #eye{margin-inline-start:auto}
+.num{font-variant-numeric:normal!important}
+.msal{display:flex;gap:6px;align-items:flex-start;margin-top:4px}
+.msal>div{display:flex;flex-direction:column;gap:6px;min-width:76px}
+.msal i{display:block;height:10px;border-radius:99px;background:var(--c)}
+.msal span{display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.25}
+.msal b{font-size:15px;font-weight:800;color:var(--c)}
+.msal em{font-style:normal;font-size:12px;font-weight:700;color:var(--ink)}
+.msal small{font-size:11px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -1278,8 +1291,7 @@ function vHome(){const k=homeM||latestMonth(),cur=mkey(today()),T0=totals(),sp=m
    ${Q.length?`<div class="mqr">${Q.map((o,i)=>{const ik=kwIcon(o.det)||gIcon(o.cat),c=gColor(o.cat);return `<button class="mq" style="--c:${c}" data-quick="${i}">${svgI(ik,18)}<span class="num">${fmt(o.last.a)}</span> <bdi>${esc(o.det)}</bdi></button>`}).join('')}</div>`:''}</div>`},
   month:()=>{const M=MM,base=Math.max(1,M.inc,M.cash+M.paid+Math.max(0,M.left)),p=v=>Math.round(Math.max(0,v)/base*100);if(!M.inc)return '';
    return `<div class="card mcd">${hd('cal',t('salT').replace('{m}',ML),`<b class="num mbig">${money(M.inc)}</b>`)}
-   <div class="msb"><i style="flex:${M.cash};background:#F08A32"></i><i style="flex:${M.paid};background:#7565EA"></i><i style="flex:${Math.max(0,M.left)};background:#159B67"></i></div>
-   <div class="mlg"><span style="color:#E0701C"><b class="num">${p(M.cash)}%</b>${t('salSpent')}</span><span style="color:#6D5BD0"><b class="num">${p(M.paid)}%</b>${t('salCard')}</span><span style="color:#159B67"><b class="num">${p(M.left)}%</b>${t('salLeftS')}</span></div></div>`},
+   <div class="msal">${[[M.cash,'#F08A32',t('salSpent')],[M.paid,'#7565EA',t('salCard')],[Math.max(0,M.left),'#159B67',t('salLeftS')]].map(([v,c,l])=>`<div style="--c:${c};flex:${Math.max(v,base*0.18)} 1 0"><i style="${v>0?'':'opacity:.25'}"></i><span><b class="num">${p(v)}%</b><em>${l}</em><small class="num">${money(v)}</small></span></div>`).join('')}</div></div>`},
   dist:()=>{const gs=grpSpend(k),L0=Object.entries(gs).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]),tot=L0.reduce((a,[,v])=>a+v,0);if(!tot)return '';
    const PAL=['#159B67','#7565EA','#F08A32','#4386D8','#E45145'],top=L0.slice(0,4),rest=L0.slice(4).reduce((a,[,v])=>a+v,0),parts=[...top.map(([id,v],i)=>({n:cn(id),v,c:PAL[i],id})),...(rest?[{n:t('others'),v:rest,c:'#A3A8BD'}]:[])];
    let off=0;const R=40,C=2*Math.PI*R,arcs=parts.map(x=>{const len=x.v/tot*C,a=`<circle r="${R}" cx="50" cy="50" fill="none" stroke="${x.c}" stroke-width="13" stroke-dasharray="${Math.max(0,len-1.5)} ${C}" stroke-dashoffset="${-off}"/>`;off+=len;return a}).join('');
