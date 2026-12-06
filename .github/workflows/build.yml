@@ -52,18 +52,33 @@ jobs:
 
       - name: Build Windows app
         shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           mkdir -p desktop/dist
           cp web/index.html desktop/dist/index.html
           npm install -g @tauri-apps/cli@^2
           cd desktop/src-tauri
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "No updater key yet: building without update files"
+            python -c "import json;p='tauri.conf.json';c=json.load(open(p,encoding='utf-8'));c['bundle']['createUpdaterArtifacts']=False;json.dump(c,open(p,'w',encoding='utf-8'),ensure_ascii=False)"
+          fi
           tauri build
           cp target/release/bundle/nsis/*-setup.exe ../../Masarif-Setup.exe
+          SIG=$(ls target/release/bundle/nsis/*-setup.exe.sig 2>/dev/null | head -1)
+          if [ -n "$SIG" ]; then
+            cd ../..
+            python desktop/make_latest.py "$SIG" "${{ github.run_number }}" > latest.json
+            cat latest.json
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: masarif-desktop
-          path: Masarif-Setup.exe
+          path: |
+            Masarif-Setup.exe
+            latest.json
 
   release:
     needs: [build, desktop]
@@ -77,19 +92,19 @@ jobs:
           path: out
           merge-multiple: true
 
-      - name: Desktop version
-        id: v
-        run: echo "v=$(python3 -c "import json;print(json.load(open('desktop/src-tauri/tauri.conf.json'))['version'])")" >> "$GITHUB_OUTPUT"
+      - name: Release notes
+        run: python3 desktop/release_body.py > body.md && cat body.md
 
       - name: Publish download link
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
           name: Masarif ${{ github.run_number }}
-          body: "desktop=${{ steps.v.outputs.v }}"
+          body_path: body.md
           files: |
             out/masarif.apk
             out/masarif-lite.apk
             out/Masarif-Setup.exe
+            out/latest.json
           fail_on_unmatched_files: false
           make_latest: true

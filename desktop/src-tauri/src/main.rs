@@ -8,6 +8,10 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_updater::UpdaterExt;
+
+/// The update found by the last check, kept until the user says "update now".
+struct PendingUpdate(std::sync::Mutex<Option<tauri_plugin_updater::Update>>);
 
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -123,6 +127,46 @@ fn app_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
+/// Asks GitHub for latest.json (signed by the project's updater key).
+#[tauri::command]
+async fn upd_check(app: AppHandle, pending: tauri::State<'_, PendingUpdate>) -> Result<serde_json::Value, String> {
+    let cur = app.package_info().version.to_string();
+    let up = app.updater().map_err(|e| e.to_string())?;
+    match up.check().await.map_err(|e| e.to_string())? {
+        Some(u) => {
+            let v = serde_json::json!({"ok": true, "newer": true, "ver": u.version.clone(), "cur": cur, "notes": u.body.clone().unwrap_or_default()});
+            *pending.0.lock().unwrap() = Some(u);
+            Ok(v)
+        }
+        None => Ok(serde_json::json!({"ok": true, "newer": false, "cur": cur})),
+    }
+}
+
+/// Downloads and verifies the update, runs the installer quietly, then the app restarts on the new version.
+#[tauri::command]
+async fn upd_install(app: AppHandle, pending: tauri::State<'_, PendingUpdate>) -> Result<(), String> {
+    let u = pending.0.lock().unwrap().take().ok_or_else(|| "no update".to_string())?;
+    let h = app.clone();
+    let mut got: u64 = 0;
+    let mut last: u64 = 101;
+    u.download_and_install(
+        move |n, total| {
+            got += n as u64;
+            if let Some(t) = total {
+                let p = if t > 0 { got * 100 / t } else { 0 };
+                if p != last {
+                    last = p;
+                    let _ = h.emit("upd-prog", p);
+                }
+            }
+        },
+        || {},
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    app.restart();
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -135,6 +179,8 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(PendingUpdate(std::sync::Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             read_text,
             write_text,
@@ -145,7 +191,9 @@ fn main() {
             autostart_get,
             autostart_set,
             open_url,
-            app_version
+            app_version,
+            upd_check,
+            upd_install
         ])
         .setup(|app| {
             let show = MenuItem::with_id(app, "show", "فتح مصاريفي", true, None::<&str>)?;
