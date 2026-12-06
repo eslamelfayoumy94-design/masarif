@@ -1262,7 +1262,7 @@ function syncApply(fin,note){SY.applying=true;try{const months={};for(const x of
   S={meta:fixMeta(fin.meta),months};try{localStorage.setItem('mm_data',JSON.stringify(S))}catch(e){}}finally{SY.applying=false}
  const out=curData();setBase(out);syncWrite(out);SY.last=Date.now();lss('mm_sync_last',String(SY.last));SY.err='';render();if(note)toast(note)}
 function syncWrite(d){try{window.Android.autoBackup(JSON.stringify({app:'masarif',v:1,exported:today(),dev:myDev(),at:Date.now(),meta:d.meta,tx:d.tx}))}catch(e){}}
-function syncNow(){if(!(window.Android&&window.Android.readBackup&&window.Android.autoBackup))return;if(!gdInfo().name)return;if(SY.busy)return;SY.req=Date.now();clearTimeout(SY.wt);SY.wt=setTimeout(()=>{if(SY.req){SY.req=0;SY.err=t('syncNoRead');syncLbl()}},25000);try{window.Android.readBackup()}catch(e){}}
+function syncNow(){if(!(window.Android&&window.Android.readBackup&&window.Android.autoBackup))return;if(!gdInfo().name)return;if(SY.busy){const sh=$('#sheet');if(sh&&sh.classList.contains('open')&&$('#sc_go'))return;if(Date.now()-SY.busyAt<20000&&!$('#sc_go'))return;SY.busy=false;SY.tok=(SY.tok||0)+1}SY.req=Date.now();clearTimeout(SY.wt);SY.wt=setTimeout(()=>{if(SY.req){SY.req=0;SY.err=t('syncNoRead');syncLbl()}},25000);try{window.Android.readBackup()}catch(e){}}
 function syncSoon(){clearTimeout(SY.tm);SY.tm=setTimeout(syncNow,3000)}
 function driveCheck(txt){SY.req=0;clearTimeout(SY.wt);let R0;try{R0=JSON.parse(txt)}catch(e){SY.err=t('syncBad');syncLbl();return}
  if(!R0||R0.app!=='masarif'||!R0.meta||!Array.isArray(R0.tx)){SY.err=t('syncBad');syncLbl();return}
@@ -1275,15 +1275,15 @@ function driveCheck(txt){SY.req=0;clearTimeout(SY.wt);let R0;try{R0=JSON.parse(t
  const C=[];const m={meta:mgVal(['meta'],L0.meta,Rd.meta,B0?B0.meta:undefined,C),tx:mgArr(['tx'],L0.tx,Rd.tx,B0?B0.tx:null,C)};
  m.meta._sy={mt:syMergeMaps(sL.mt,sR.mt),del:syMergeMaps(sL.del,sR.del)};
  if(!C.length){const fin=sResolve(m,C);if(canon(fin)===cL){setBase(L0);syncWrite(L0);SY.last=Date.now();lss('mm_sync_last',String(SY.last));SY.err='';syncLbl();return}syncApply(fin,t('syncMerged'));return}
- SY.busy=true;const show=()=>{if($('#sheet').classList.contains('open')||LOCKED){setTimeout(show,1500);return}
+ SY.busy=true;SY.busyAt=Date.now();const tok=SY.tok=(SY.tok||0)+1;const show=()=>{if(tok!==SY.tok)return;if($('#sheet').classList.contains('open')||LOCKED){setTimeout(show,1500);return}SY.busyAt=Date.now();
   openSheet(t('syncCfT'),`<p class="note" style="margin-top:0">${t('syncCfN').replace('{n}',C.length)}</p><div class="btns" style="margin:0 0 10px"><button class="btn ghost sm" id="sc_l">${t('syncAllHere')}</button><button class="btn ghost sm" id="sc_r">${t('syncAllThere')}</button></div>
   <div class="scl">${C.slice(0,200).map((c,i)=>`<div class="scr"><b>${sDesc(c)}</b><div class="seg"><button data-sci="${i}" data-scv="l" class="on">${t('syncHere')}: ${sVal(c.l,c.path)}</button><button data-sci="${i}" data-scv="r">${t('syncThere')}: ${sVal(c.r,c.path)}</button></div></div>`).join('')}</div>
   <div class="btns"><button class="btn acc" id="sc_go">${t('syncApplyB')}</button><button class="btn ghost" id="sc_no">${t('later')}</button></div>`);
   const mark=()=>$('#sbox').querySelectorAll('[data-sci]').forEach(b=>b.classList.toggle('on',C[+b.dataset.sci].pick===b.dataset.scv));
   $('#sbox').querySelectorAll('[data-sci]').forEach(b=>b.onclick=()=>{C[+b.dataset.sci].pick=b.dataset.scv;mark()});
   $('#sc_l').onclick=()=>{C.forEach(c=>c.pick='l');mark()};$('#sc_r').onclick=()=>{C.forEach(c=>c.pick='r');mark()};
-  $('#sc_no').onclick=()=>{SY.busy=false;closeSheet();SY.err=t('syncWait');syncLbl()};
-  $('#sc_go').onclick=()=>{SY.busy=false;closeSheet();syncApply(sResolve(m,C),t('syncMerged'))}};show()}
+  $('#sc_no').onclick=()=>{SY.busy=false;SY.tok++;closeSheet();SY.err=t('syncWait');syncLbl()};
+  $('#sc_go').onclick=()=>{if(tok!==SY.tok)return closeSheet();SY.busy=false;SY.tok++;closeSheet();syncApply(sResolve(m,C),t('syncMerged'))}};show()}
 function syncLbl(){const e=$('#sync');if(!e)return;if(!(window.Android&&window.Android.readBackup&&gdInfo().name))return;
  if(!SY.last)SY.last=+lsg('mm_sync_last','0')||0;e.textContent=SY.err?'⚠ '+SY.err:SY.last?t('syncOkL').replace('{t}',new Date(SY.last).toLocaleTimeString(L==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'})):t('syncOn')}
 
