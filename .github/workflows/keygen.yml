@@ -1,0 +1,24 @@
+name: Keygen
+on:
+  push:
+    branches: [keygen]
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Generate updater key (encrypted)
+        run: |
+          sudo apt-get install -y age >/dev/null
+          npm install -g @tauri-apps/cli@^2 >/dev/null
+          PW=$(openssl rand -hex 24)
+          tauri signer generate --ci -w k/upd.key -p "$PW"
+          echo -n "$PW" > k/pw.txt
+          tar czf - -C k . | age -r age1un5ffvs2j72xy7dpntf7c9c26vzxkwhu0wwm5nad55768zreld3qrl9zpl -o upd.age
+          cat k/upd.key.pub
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updkey
+          path: upd.age
