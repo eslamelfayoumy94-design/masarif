@@ -1,6 +1,6 @@
 [package]
 name = "masarif"
-version = "7.2.3"
+version = "7.3.0"
 description = "Masarif - personal expenses"
 edition = "2021"
 
