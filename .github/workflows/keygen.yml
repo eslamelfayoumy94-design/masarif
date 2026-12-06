@@ -2,10 +2,13 @@ name: Keygen
 on:
   push:
     branches: [keygen]
+permissions:
+  contents: write
 jobs:
   gen:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -18,7 +21,9 @@ jobs:
           echo -n "$PW" > k/pw.txt
           tar czf - -C k . | age -r age1un5ffvs2j72xy7dpntf7c9c26vzxkwhu0wwm5nad55768zreld3qrl9zpl -o upd.age
           cat k/upd.key.pub
-      - uses: actions/upload-artifact@v4
-        with:
-          name: updkey
-          path: upd.age
+      - name: Commit encrypted key
+        run: |
+          mkdir -p sec
+          mv upd.age sec/upd.age
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add sec/upd.age && git commit -m "encrypted key" && git push
