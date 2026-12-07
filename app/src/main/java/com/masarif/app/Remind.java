@@ -31,6 +31,7 @@ public class Remind extends BroadcastReceiver {
         String a = intent.getAction();
         if (Intent.ACTION_BOOT_COMPLETED.equals(a) || "android.intent.action.MY_PACKAGE_REPLACED".equals(a)) schedule(ctx);
         check(ctx);
+        if (!"android.intent.action.MY_PACKAGE_REPLACED".equals(a)) Updater.bgCheck(ctx, goAsync());
     }
 
     static void schedule(Context ctx) {

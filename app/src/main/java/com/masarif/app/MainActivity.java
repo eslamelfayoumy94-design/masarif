@@ -58,6 +58,12 @@ public class MainActivity extends Activity {
         MainActivity a = live == null ? null : live.get();
         if (a != null && a.pageReady) a.runOnUiThread(() -> a.web.evaluateJavascript("window.onAndroidResume&&window.onAndroidResume()", null));
     }
+    /** Lets the update installer report back to an open page. */
+    static void page(String kind, String text) {
+        MainActivity a = live == null ? null : live.get();
+        if (a != null && a.pageReady) a.toPage(kind, text);
+    }
+    private boolean wantUpd = false;
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private String pendingBackup;
@@ -72,6 +78,7 @@ public class MainActivity extends Activity {
         wantAdd = getIntent() != null && getIntent().getBooleanExtra("add", false);
         wantReview = getIntent() != null && getIntent().getBooleanExtra("review", false);
         wantSms = smsOf(getIntent());
+        wantUpd = getIntent() != null && getIntent().getBooleanExtra("update", false);
         Remind.schedule(this);
         web = new WebView(this);
         setContentView(web);
@@ -93,6 +100,7 @@ public class MainActivity extends Activity {
                 if (wantAdd) { wantAdd = false; view.postDelayed(() -> toPage("add", "1"), 900); }
                 if (wantSms != null) { final String m = wantSms; wantSms = null; wantReview = false; view.postDelayed(() -> toPage("opensms", m), 1200); }
                 if (wantReview) { wantReview = false; view.postDelayed(() -> toPage("review", "1"), 1200); }
+                if (wantUpd) { wantUpd = false; view.postDelayed(() -> toPage("openupd", "1"), 1500); }
             }
 
             @Override
@@ -133,6 +141,9 @@ public class MainActivity extends Activity {
         setIntent(intent);
         if (intent != null && intent.getBooleanExtra("add", false)) {
             if (pageReady) web.postDelayed(() -> toPage("add", "1"), 300); else wantAdd = true;
+        }
+        if (intent != null && intent.getBooleanExtra("update", false)) {
+            if (pageReady) web.postDelayed(() -> toPage("openupd", "1"), 300); else wantUpd = true;
         }
         String m = smsOf(intent);
         if (m != null) {
@@ -369,6 +380,43 @@ public class MainActivity extends Activity {
                 }
             }).start();
         }
+
+        @JavascriptInterface
+        public String appVersion() { return Updater.installedVersion(MainActivity.this); }
+
+        /** Asks GitHub for the latest release; answer goes to onAndroid('upd', json). */
+        @JavascriptInterface
+        public void updCheck() {
+            new Thread(() -> {
+                JSONObject r = Updater.check(MainActivity.this, !smsSupported());
+                if (r.optBoolean("ok")) prefs.edit().putLong("updChecked", System.currentTimeMillis()).apply();
+                toPage("upd", r.toString());
+            }).start();
+        }
+
+        @JavascriptInterface
+        public boolean updCanInstall() {
+            return Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls();
+        }
+
+        /** Opens the one-time "Install unknown apps" switch for this app. */
+        @JavascriptInterface
+        public void updPermit() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) { openSettings(); }
+            });
+        }
+
+        @JavascriptInterface
+        public void updInstall(String url) {
+            if (url == null || !url.startsWith("https://github.com/eslamelfayoumy94-design/masarif/releases/")) { toPage("upderr", "url"); return; }
+            Updater.install(MainActivity.this, url, MainActivity.this::toPage);
+        }
+
+        @JavascriptInterface
+        public void setUpdNotify(boolean on) { prefs.edit().putBoolean("updNotify", on).apply(); }
 
         /** False in the lite build, which declares no SMS permission. */
         @JavascriptInterface
