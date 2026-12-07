@@ -10,8 +10,8 @@ android {
         applicationId "com.masarif.app"
         minSdk 24
         targetSdk 34
-        versionCode 93
-        versionName "7.7"
+        versionCode 94
+        versionName "7.8"
     }
 
     // Fixed signing key kept in the project, so every new build installs over the old one without losing data.
