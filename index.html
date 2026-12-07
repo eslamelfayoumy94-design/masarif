@@ -647,6 +647,242 @@ html[data-ui=neo] .mt3.i{color:light-dark(#3F6212,#C8F04A)}
 <div class="undo" id="undo" role="status"><span></span><button id="undoBtn"></button></div>
 <input type="file" id="file" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <script>
+/* =====================================================================
+   FIREBASE LIVE SYNC — طبقة مزامنة Firebase (اختيارية)
+   ---------------------------------------------------------------------
+   HOW IT WORKS / إزاي بتشتغل:
+   - The app already contains a full cloud-sync engine (boot/saveMeta/
+     saveMonth/subscribe) that talks to a host bridge:
+         window.claude.use('db')   -> a Firestore-like document API
+         window.claude.use('user') -> { id() }
+     Inside Muse that bridge is provided by the host. In the Android
+     WebView, the Tauri desktop app and a plain browser it does NOT
+     exist, so the app silently falls back to local-only mode.
+   - This script installs a Firebase-backed implementation of that
+     same bridge, but ONLY when (a) FIREBASE_CONFIG below is filled in
+     AND (b) no host bridge already exists. When the config is empty,
+     this script does absolutely nothing: no imports, no UI, no errors
+     — the app behaves exactly as before (local-only).
+   - Data mapping (1:1 with the app's existing cloud layout):
+         app meta   -> Firestore document  users/{uid}          (fields)
+         app months -> Firestore subcollection users/{uid}/months/{YYYY-MM}
+     On first sign-in, if the cloud doc is empty and this device has
+     local data, the app's own boot() uploads it once (pushAll()).
+     Realtime updates flow through the app's own onSnapshot listeners.
+     localStorage ('mm_data') stays as the offline cache, untouched.
+   - Sign-in: after a successful login this page reloads once, so the
+     app's boot() runs again with the signed-in user and cloud mode
+     switches on. Sign-out also reloads back to local mode.
+   ===================================================================== */
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAaMXeNrTUqJRz0K84g4Pgo34XTNbBUX78",
+  authDomain: "masarif-2271f.firebaseapp.com",
+  projectId: "masarif-2271f",
+  appId: "1:711460147015:web:494661a27f1c3015c30662"
+};
+(function () {
+  var cfg = window.FIREBASE_CONFIG || {};
+  if (!cfg.apiKey || !cfg.projectId || !cfg.appId) return; // unconfigured -> local-only, do nothing
+  if (window.claude && typeof window.claude.use === "function") return; // host bridge already present (inside Muse) -> keep it
+
+  var FB_VER = "10.12.2";
+  var fbPromise = null;
+  function loadFB() {
+    if (fbPromise) return fbPromise;
+    var base = "https://www.gstatic.com/firebasejs/" + FB_VER + "/";
+    fbPromise = Promise.all([
+      import(base + "firebase-app.js"),
+      import(base + "firebase-auth.js"),
+      import(base + "firebase-firestore.js")
+    ]).then(function (mods) {
+      var app = mods[0].initializeApp(cfg);
+      return { app: app, auth: mods[1], fs: mods[2], authInst: mods[1].getAuth(app), dbInst: mods[2].getFirestore(app) };
+    });
+    return fbPromise;
+  }
+
+  /* ---- Firestore adapter exposing the app's expected doc API ---- */
+  function adaptSnap(s) {
+    return { exists: s.exists(), data: function () { return s.data(); }, metadata: { hasPendingWrites: !!(s.metadata && s.metadata.hasPendingWrites) } };
+  }
+  function makeDoc(F, segs) {
+    var ref = F.fs.doc.apply(null, [F.dbInst].concat(segs));
+    return {
+      _ref: ref,
+      get: function () { return F.fs.getDoc(ref).then(adaptSnap); },
+      set: function (obj) { return F.fs.setDoc(ref, obj); },
+      delete: function () { return F.fs.deleteDoc(ref); },
+      onSnapshot: function (cb, err) { return F.fs.onSnapshot(ref, function (s) { cb(adaptSnap(s)); }, err || function () {}); },
+      collection: function (name) { return makeCol(F, segs.concat([name])); }
+    };
+  }
+  function makeCol(F, segs) {
+    var ref = F.fs.collection.apply(null, [F.dbInst].concat(segs));
+    return {
+      doc: function (id) { return makeDoc(F, segs.concat([String(id)])); },
+      get: function () {
+        return F.fs.getDocs(ref).then(function (q) {
+          return { docs: q.docs.map(function (d) { return { id: d.id, data: function () { return d.data(); } }; }) };
+        });
+      },
+      onSnapshot: function (cb, err) {
+        return F.fs.onSnapshot(ref, function (q) {
+          cb({
+            docChanges: function () {
+              return q.docChanges().map(function (c) {
+                return { type: c.type, doc: { id: c.doc.id, data: function () { return c.doc.data(); }, metadata: { hasPendingWrites: !!(c.doc.metadata && c.doc.metadata.hasPendingWrites) } } };
+              });
+            }
+          });
+        }, err || function () {});
+      }
+    };
+  }
+
+  var dbAdapter = {
+    doc: function (path) {
+      // App asks for 'data/users/{uid}/meta'. We map it to users/{uid}
+      // (meta fields live on the user doc; 'months' is its subcollection).
+      return {
+        _pendingPath: path,
+        _resolve: function () {
+          return loadFB().then(function (F) {
+            var uid = F.authInst.currentUser && F.authInst.currentUser.uid;
+            if (!uid) throw new Error("firebase: not signed in");
+            return makeDoc(F, ["users", uid]);
+          });
+        },
+        get: function () { return this._resolve().then(function (d) { return d.get(); }); },
+        set: function (o) { return this._resolve().then(function (d) { return d.set(o); }); },
+        delete: function () { return this._resolve().then(function (d) { return d.delete(); }); },
+        onSnapshot: function (cb, err) {
+          var un = null, dead = false;
+          this._resolve().then(function (d) { if (!dead) un = d.onSnapshot(cb, err); }).catch(function () {});
+          return function () { dead = true; if (un) un(); };
+        },
+        collection: function (name) {
+          var self = this;
+          return {
+            doc: function (id) {
+              return {
+                set: function (o) { return self._resolve().then(function (d) { return d.collection(name).doc(id).set(o); }); },
+                delete: function () { return self._resolve().then(function (d) { return d.collection(name).doc(id).delete(); }); },
+                get: function () { return self._resolve().then(function (d) { return d.collection(name).doc(id).get(); }); }
+              };
+            },
+            get: function () { return self._resolve().then(function (d) { return d.collection(name).get(); }); },
+            onSnapshot: function (cb, err) {
+              var un = null, dead = false;
+              self._resolve().then(function (d) { if (!dead) un = d.collection(name).onSnapshot(cb, err); }).catch(function () {});
+              return function () { dead = true; if (un) un(); };
+            }
+          };
+        }
+      };
+    }
+  };
+
+  var userAdapter = {
+    id: function () {
+      return loadFB().then(function (F) {
+        return new Promise(function (res) {
+          var done = false;
+          var un = F.auth.onAuthStateChanged(F.authInst, function (u) {
+            if (done) return; done = true; if (un) un();
+            res(u ? u.uid : null);
+          }, function () { if (!done) { done = true; res(null); } });
+          setTimeout(function () { if (!done) { done = true; if (un) un(); res(F.authInst.currentUser ? F.authInst.currentUser.uid : null); } }, 8000);
+        });
+      }).catch(function () { return null; });
+    }
+  };
+
+  window.claude = {
+    use: function (name) {
+      if (name === "db") return Promise.resolve(dbAdapter);
+      if (name === "user") return Promise.resolve(userAdapter);
+      return Promise.resolve(null); // dictation/downloads/etc: app already guards for null
+    }
+  };
+
+  /* ---- Minimal Arabic sign-in UI (only rendered when configured) ---- */
+  function ui() {
+    if (document.getElementById("fbSyncBtn")) return;
+    var btn = document.createElement("button");
+    btn.id = "fbSyncBtn";
+    btn.textContent = "☁️ المزامنة";
+    btn.style.cssText = "position:fixed;bottom:86px;inset-inline-start:12px;z-index:99990;padding:8px 14px;border-radius:999px;border:1px solid #ccc;background:#fff;color:#1e293b;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer";
+    var panel = document.createElement("div");
+    panel.id = "fbSyncPanel";
+    panel.style.cssText = "display:none;position:fixed;bottom:132px;inset-inline-start:12px;z-index:99991;width:280px;padding:14px;border-radius:14px;background:#fff;color:#1e293b;box-shadow:0 8px 30px rgba(0,0,0,.25);font-size:14px;direction:rtl";
+    panel.innerHTML =
+      '<div style="font-weight:700;margin-bottom:8px">مزامنة Firebase</div>' +
+      '<div id="fbSyncState" style="margin-bottom:8px;color:#475569">جارٍ التحقق من حالة الدخول…</div>' +
+      '<div id="fbSyncForm">' +
+      '<input id="fbEmail" type="email" placeholder="البريد الإلكتروني" style="width:100%;box-sizing:border-box;margin-bottom:6px;padding:8px;border:1px solid #cbd5e1;border-radius:8px">' +
+      '<input id="fbPass" type="password" placeholder="كلمة المرور" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:8px;border:1px solid #cbd5e1;border-radius:8px">' +
+      '<button id="fbLogin" style="width:100%;padding:8px;margin-bottom:6px;border:0;border-radius:8px;background:#0f766e;color:#fff;cursor:pointer">تسجيل الدخول</button>' +
+      '<button id="fbSignup" style="width:100%;padding:8px;border:1px solid #0f766e;border-radius:8px;background:#fff;color:#0f766e;cursor:pointer">إنشاء حساب جديد</button>' +
+      '<button id="fbReset" style="width:100%;padding:8px;margin-top:6px;border:0;border-radius:8px;background:transparent;color:#0f766e;cursor:pointer;text-decoration:underline">نسيت كلمة المرور؟</button>' +
+      '</div>' +
+      '<button id="fbLogout" style="display:none;width:100%;padding:8px;border:0;border-radius:8px;background:#b91c1c;color:#fff;cursor:pointer">تسجيل الخروج (إيقاف المزامنة)</button>' +
+      '<div id="fbPhoneBox" style="display:none;margin-top:10px">' +
+      '<input id="fbPhone" type="tel" placeholder="رقم التليفون (للاسترجاع فقط)" style="width:100%;box-sizing:border-box;margin-bottom:6px;padding:8px;border:1px solid #cbd5e1;border-radius:8px">' +
+      '<button id="fbSavePhone" style="width:100%;padding:8px;border:1px solid #0f766e;border-radius:8px;background:#fff;color:#0f766e;cursor:pointer">حفظ رقم التليفون للاسترجاع</button>' +
+      '</div>' +
+      '<div id="fbMsg" style="margin-top:8px;color:#b91c1c;min-height:16px"></div>';
+    document.body.appendChild(btn);
+    document.body.appendChild(panel);
+    btn.addEventListener("click", function () { panel.style.display = panel.style.display === "none" ? "block" : "none"; });
+    loadFB().then(function (F) {
+      var st = document.getElementById("fbSyncState"), form = document.getElementById("fbSyncForm"),
+          out = document.getElementById("fbLogout"), msg = document.getElementById("fbMsg");
+      F.auth.onAuthStateChanged(F.authInst, function (u) {
+        var pbox = document.getElementById("fbPhoneBox");
+        if (u) { st.textContent = "مسجل الدخول: " + (u.email || u.uid); form.style.display = "none"; out.style.display = "block"; pbox.style.display = "block";
+          F.fs.getDoc(F.fs.doc(F.dbInst, "recovery", u.uid)).then(function (s) { if (s.exists() && s.data().phone) document.getElementById("fbPhone").value = s.data().phone; }).catch(function () {});
+        }
+        else { st.textContent = "غير مسجل — البيانات محلية فقط على هذا الجهاز"; form.style.display = "block"; out.style.display = "none"; pbox.style.display = "none"; }
+      });
+      function go(fn) {
+        msg.textContent = "";
+        var em = document.getElementById("fbEmail").value.trim(), pw = document.getElementById("fbPass").value;
+        if (!em || !pw) { msg.textContent = "اكتب البريد وكلمة المرور"; return; }
+        fn(F.auth, F.authInst, em, pw).then(function () { location.reload(); })
+          .catch(function (e) { msg.textContent = "خطأ: " + (e && e.code ? e.code : e); });
+      }
+      document.getElementById("fbLogin").addEventListener("click", function () { go(function (a, i, e, p) { return a.signInWithEmailAndPassword(i, e, p); }); });
+      document.getElementById("fbSignup").addEventListener("click", function () { go(function (a, i, e, p) { return a.createUserWithEmailAndPassword(i, e, p); }); });
+      document.getElementById("fbReset").addEventListener("click", function () {
+        msg.textContent = ""; msg.style.color = "#b91c1c";
+        var em = document.getElementById("fbEmail").value.trim();
+        if (!em) { msg.textContent = "اكتب البريد الإلكتروني أولاً ثم اضغط «نسيت كلمة المرور؟»"; return; }
+        F.auth.sendPasswordResetEmail(F.authInst, em).then(function () {
+          msg.style.color = "#0f766e";
+          msg.textContent = "تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك (إن كان الحساب موجودًا)";
+        }).catch(function (e) { msg.style.color = "#b91c1c"; msg.textContent = "خطأ: " + (e && e.code ? e.code : e); });
+      });
+      out.addEventListener("click", function () { F.auth.signOut(F.authInst).then(function () { location.reload(); }); });
+      document.getElementById("fbSavePhone").addEventListener("click", function () {
+        var u = F.authInst.currentUser; msg.textContent = ""; msg.style.color = "#b91c1c";
+        if (!u) { msg.textContent = "سجل الدخول أولاً"; return; }
+        var ph = document.getElementById("fbPhone").value.trim();
+        if (!ph) { msg.textContent = "اكتب رقم التليفون أولاً"; return; }
+        F.fs.setDoc(F.fs.doc(F.dbInst, "recovery", u.uid), { phone: ph, email: u.email || "", updatedAt: Date.now() }, { merge: true }).then(function () {
+          msg.style.color = "#0f766e"; msg.textContent = "تم حفظ رقم التليفون للاسترجاع";
+        }).catch(function (e) { msg.textContent = "خطأ: " + (e && e.code ? e.code : e); });
+      });
+    }).catch(function (e) {
+      var st = document.getElementById("fbSyncState");
+      if (st) st.textContent = "تعذر تحميل Firebase (تحقق من الإنترنت وإعدادات المشروع)";
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ui); else ui();
+})();
+</script>
+<script>
+// Firebase sync: configuration lives in window.FIREBASE_CONFIG in the sync script immediately above this main script. Empty config = local-only, unchanged behaviour.
+
 {
 const GENERIC=true;
 const DESK=!!(window.__TAURI__&&window.__TAURI__.core);
