@@ -671,248 +671,6 @@ html[data-ui=navy] nav.tabs #tabs .fab{background:#4338CA!important}
 <div class="undo" id="undo" role="status"><span></span><button id="undoBtn"></button></div>
 <input type="file" id="file" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <script>
-/* =====================================================================
-   FIREBASE LIVE SYNC — طبقة مزامنة Firebase (اختيارية)
-   ---------------------------------------------------------------------
-   HOW IT WORKS / إزاي بتشتغل:
-   - The app already contains a full cloud-sync engine (boot/saveMeta/
-     saveMonth/subscribe) that talks to a host bridge:
-         window.claude.use('db')   -> a Firestore-like document API
-         window.claude.use('user') -> { id() }
-     Inside Muse that bridge is provided by the host. In the Android
-     WebView, the Tauri desktop app and a plain browser it does NOT
-     exist, so the app silently falls back to local-only mode.
-   - This script installs a Firebase-backed implementation of that
-     same bridge, but ONLY when (a) FIREBASE_CONFIG below is filled in
-     AND (b) no host bridge already exists. When the config is empty,
-     this script does absolutely nothing: no imports, no UI, no errors
-     — the app behaves exactly as before (local-only).
-   - Data mapping (1:1 with the app's existing cloud layout):
-         app meta   -> Firestore document  users/{uid}          (fields)
-         app months -> Firestore subcollection users/{uid}/months/{YYYY-MM}
-     On first sign-in, if the cloud doc is empty and this device has
-     local data, the app's own boot() uploads it once (pushAll()).
-     Realtime updates flow through the app's own onSnapshot listeners.
-     localStorage ('mm_data') stays as the offline cache, untouched.
-   - Sign-in: after a successful login this page reloads once, so the
-     app's boot() runs again with the signed-in user and cloud mode
-     switches on. Sign-out also reloads back to local mode.
-   ===================================================================== */
-window.FIREBASE_CONFIG = {
-  apiKey: "AIzaSyAaMXeNrTUqJRz0K84g4Pgo34XTNbBUX78",
-  authDomain: "masarif-2271f.firebaseapp.com",
-  projectId: "masarif-2271f",
-  appId: "1:711460147015:web:494661a27f1c3015c30662"
-};
-(function () {
-  var cfg = window.FIREBASE_CONFIG || {};
-  if (!cfg.apiKey || !cfg.projectId || !cfg.appId) return; // unconfigured -> local-only, do nothing
-  if (window.claude && typeof window.claude.use === "function") return; // host bridge already present (inside Muse) -> keep it
-
-  var FB_VER = "10.12.2";
-  var fbPromise = null;
-  function loadFB() {
-    if (fbPromise) return fbPromise;
-    var base = "https://www.gstatic.com/firebasejs/" + FB_VER + "/";
-    fbPromise = Promise.all([
-      import(base + "firebase-app.js"),
-      import(base + "firebase-auth.js"),
-      import(base + "firebase-firestore.js")
-    ]).then(function (mods) {
-      var app = mods[0].initializeApp(cfg);
-      return { app: app, auth: mods[1], fs: mods[2], authInst: mods[1].getAuth(app), dbInst: mods[2].getFirestore(app) };
-    });
-    return fbPromise;
-  }
-
-  /* ---- Firestore adapter exposing the app's expected doc API ---- */
-  function adaptSnap(s) {
-    return { exists: s.exists(), data: function () { return s.data(); }, metadata: { hasPendingWrites: !!(s.metadata && s.metadata.hasPendingWrites) } };
-  }
-  function makeDoc(F, segs) {
-    var ref = F.fs.doc.apply(null, [F.dbInst].concat(segs));
-    return {
-      _ref: ref,
-      get: function () { return F.fs.getDoc(ref).then(adaptSnap); },
-      set: function (obj) { return F.fs.setDoc(ref, obj); },
-      delete: function () { return F.fs.deleteDoc(ref); },
-      onSnapshot: function (cb, err) { return F.fs.onSnapshot(ref, function (s) { cb(adaptSnap(s)); }, err || function () {}); },
-      collection: function (name) { return makeCol(F, segs.concat([name])); }
-    };
-  }
-  function makeCol(F, segs) {
-    var ref = F.fs.collection.apply(null, [F.dbInst].concat(segs));
-    return {
-      doc: function (id) { return makeDoc(F, segs.concat([String(id)])); },
-      get: function () {
-        return F.fs.getDocs(ref).then(function (q) {
-          return { docs: q.docs.map(function (d) { return { id: d.id, data: function () { return d.data(); } }; }) };
-        });
-      },
-      onSnapshot: function (cb, err) {
-        return F.fs.onSnapshot(ref, function (q) {
-          cb({
-            docChanges: function () {
-              return q.docChanges().map(function (c) {
-                return { type: c.type, doc: { id: c.doc.id, data: function () { return c.doc.data(); }, metadata: { hasPendingWrites: !!(c.doc.metadata && c.doc.metadata.hasPendingWrites) } } };
-              });
-            }
-          });
-        }, err || function () {});
-      }
-    };
-  }
-
-  var dbAdapter = {
-    doc: function (path) {
-      // App asks for 'data/users/{uid}/meta'. We map it to users/{uid}
-      // (meta fields live on the user doc; 'months' is its subcollection).
-      return {
-        _pendingPath: path,
-        _resolve: function () {
-          return loadFB().then(function (F) {
-            var uid = F.authInst.currentUser && F.authInst.currentUser.uid;
-            if (!uid) throw new Error("firebase: not signed in");
-            return makeDoc(F, ["users", uid]);
-          });
-        },
-        get: function () { return this._resolve().then(function (d) { return d.get(); }); },
-        set: function (o) { return this._resolve().then(function (d) { return d.set(o); }); },
-        delete: function () { return this._resolve().then(function (d) { return d.delete(); }); },
-        onSnapshot: function (cb, err) {
-          var un = null, dead = false;
-          this._resolve().then(function (d) { if (!dead) un = d.onSnapshot(cb, err); }).catch(function () {});
-          return function () { dead = true; if (un) un(); };
-        },
-        collection: function (name) {
-          var self = this;
-          return {
-            doc: function (id) {
-              return {
-                set: function (o) { return self._resolve().then(function (d) { return d.collection(name).doc(id).set(o); }); },
-                delete: function () { return self._resolve().then(function (d) { return d.collection(name).doc(id).delete(); }); },
-                get: function () { return self._resolve().then(function (d) { return d.collection(name).doc(id).get(); }); }
-              };
-            },
-            get: function () { return self._resolve().then(function (d) { return d.collection(name).get(); }); },
-            onSnapshot: function (cb, err) {
-              var un = null, dead = false;
-              self._resolve().then(function (d) { if (!dead) un = d.collection(name).onSnapshot(cb, err); }).catch(function () {});
-              return function () { dead = true; if (un) un(); };
-            }
-          };
-        }
-      };
-    }
-  };
-
-  var userAdapter = {
-    id: function () {
-      return loadFB().then(function (F) {
-        return new Promise(function (res) {
-          var done = false;
-          var un = F.auth.onAuthStateChanged(F.authInst, function (u) {
-            if (done) return; done = true; if (un) un();
-            res(u ? u.uid : null);
-          }, function () { if (!done) { done = true; res(null); } });
-          setTimeout(function () { if (!done) { done = true; if (un) un(); res(F.authInst.currentUser ? F.authInst.currentUser.uid : null); } }, 8000);
-        });
-      }).catch(function () { return null; });
-    }
-  };
-
-  window.claude = {
-    use: function (name) {
-      if (name === "db") return Promise.resolve(dbAdapter);
-      if (name === "user") return Promise.resolve(userAdapter);
-      return Promise.resolve(null); // dictation/downloads/etc: app already guards for null
-    }
-  };
-
-  /* ---- Minimal Arabic sign-in UI (only rendered when configured) ---- */
-  function ui() {
-    if (document.getElementById("fbSyncBtn")) return;
-    var btn = document.createElement("button");
-    btn.id = "fbSyncBtn";
-    btn.textContent = "☁️ المزامنة";
-    btn.style.cssText = "position:fixed;bottom:86px;inset-inline-start:12px;z-index:99990;padding:8px 14px;border-radius:999px;border:1px solid #ccc;background:#fff;color:#1e293b;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer";
-    var panel = document.createElement("div");
-    panel.id = "fbSyncPanel";
-    panel.style.cssText = "display:none;position:fixed;bottom:132px;inset-inline-start:12px;z-index:99991;width:280px;padding:14px;border-radius:14px;background:#fff;color:#1e293b;box-shadow:0 8px 30px rgba(0,0,0,.25);font-size:14px;direction:rtl";
-    panel.innerHTML =
-      '<div style="font-weight:700;margin-bottom:8px">مزامنة Firebase</div>' +
-      '<div id="fbSyncState" style="margin-bottom:8px;color:#475569">جارٍ التحقق من حالة الدخول…</div>' +
-      '<div id="fbSyncForm">' +
-      '<input id="fbEmail" type="email" placeholder="البريد الإلكتروني" style="width:100%;box-sizing:border-box;margin-bottom:6px;padding:8px;border:1px solid #cbd5e1;border-radius:8px">' +
-      '<input id="fbPass" type="password" placeholder="كلمة المرور" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:8px;border:1px solid #cbd5e1;border-radius:8px">' +
-      '<button id="fbLogin" style="width:100%;padding:8px;margin-bottom:6px;border:0;border-radius:8px;background:#0f766e;color:#fff;cursor:pointer">تسجيل الدخول</button>' +
-      '<button id="fbSignup" style="width:100%;padding:8px;border:1px solid #0f766e;border-radius:8px;background:#fff;color:#0f766e;cursor:pointer">إنشاء حساب جديد</button>' +
-      '<button id="fbReset" style="width:100%;padding:8px;margin-top:6px;border:0;border-radius:8px;background:transparent;color:#0f766e;cursor:pointer;text-decoration:underline">نسيت كلمة المرور؟</button>' +
-      '</div>' +
-      '<button id="fbLogout" style="display:none;width:100%;padding:8px;border:0;border-radius:8px;background:#b91c1c;color:#fff;cursor:pointer">تسجيل الخروج (إيقاف المزامنة)</button>' +
-      '<div id="fbPhoneBox" style="display:none;margin-top:10px">' +
-      '<input id="fbPhone" type="tel" placeholder="رقم التليفون (للاسترجاع فقط)" style="width:100%;box-sizing:border-box;margin-bottom:6px;padding:8px;border:1px solid #cbd5e1;border-radius:8px">' +
-      '<button id="fbSavePhone" style="width:100%;padding:8px;border:1px solid #0f766e;border-radius:8px;background:#fff;color:#0f766e;cursor:pointer">حفظ رقم التليفون للاسترجاع</button>' +
-      '</div>' +
-      '<div id="fbMsg" style="margin-top:8px;color:#b91c1c;min-height:16px"></div>';
-    document.body.appendChild(btn);
-    document.body.appendChild(panel);
-    btn.addEventListener("click", function () { panel.style.display = panel.style.display === "none" ? "block" : "none"; });
-    /* Settings entry point: the «مزامنة Firebase» settings card carries its own
-       open button (#fbSyncOpenBtn) and state line (#fbSyncStateCard). Delegate
-       its clicks here and mirror the panel state text into the card. */
-    document.addEventListener("click", function (e) { if (e.target && e.target.id === "fbSyncOpenBtn") panel.style.display = "block"; });
-    var syncCardState = function () { var c = document.getElementById("fbSyncStateCard"), s2 = document.getElementById("fbSyncState"); if (c && s2 && c.textContent !== s2.textContent) c.textContent = s2.textContent; };
-    if (window.MutationObserver) new MutationObserver(syncCardState).observe(document.body, { childList: true, subtree: true });
-    loadFB().then(function (F) {
-      var st = document.getElementById("fbSyncState"), form = document.getElementById("fbSyncForm"),
-          out = document.getElementById("fbLogout"), msg = document.getElementById("fbMsg");
-      F.auth.onAuthStateChanged(F.authInst, function (u) {
-        var pbox = document.getElementById("fbPhoneBox");
-        if (u) { st.textContent = "مسجل الدخول: " + (u.email || u.uid); form.style.display = "none"; out.style.display = "block"; pbox.style.display = "block";
-          F.fs.getDoc(F.fs.doc(F.dbInst, "recovery", u.uid)).then(function (s) { if (s.exists() && s.data().phone) document.getElementById("fbPhone").value = s.data().phone; }).catch(function () {});
-        }
-        else { st.textContent = "غير مسجل — البيانات محلية فقط على هذا الجهاز"; form.style.display = "block"; out.style.display = "none"; pbox.style.display = "none"; }
-        syncCardState();
-      });
-      function go(fn) {
-        msg.textContent = "";
-        var em = document.getElementById("fbEmail").value.trim(), pw = document.getElementById("fbPass").value;
-        if (!em || !pw) { msg.textContent = "اكتب البريد وكلمة المرور"; return; }
-        fn(F.auth, F.authInst, em, pw).then(function () { location.reload(); })
-          .catch(function (e) { msg.textContent = "خطأ: " + (e && e.code ? e.code : e); });
-      }
-      document.getElementById("fbLogin").addEventListener("click", function () { go(function (a, i, e, p) { return a.signInWithEmailAndPassword(i, e, p); }); });
-      document.getElementById("fbSignup").addEventListener("click", function () { go(function (a, i, e, p) { return a.createUserWithEmailAndPassword(i, e, p); }); });
-      document.getElementById("fbReset").addEventListener("click", function () {
-        msg.textContent = ""; msg.style.color = "#b91c1c";
-        var em = document.getElementById("fbEmail").value.trim();
-        if (!em) { msg.textContent = "اكتب البريد الإلكتروني أولاً ثم اضغط «نسيت كلمة المرور؟»"; return; }
-        F.auth.sendPasswordResetEmail(F.authInst, em).then(function () {
-          msg.style.color = "#0f766e";
-          msg.textContent = "تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك (إن كان الحساب موجودًا)";
-        }).catch(function (e) { msg.style.color = "#b91c1c"; msg.textContent = "خطأ: " + (e && e.code ? e.code : e); });
-      });
-      out.addEventListener("click", function () { F.auth.signOut(F.authInst).then(function () { location.reload(); }); });
-      document.getElementById("fbSavePhone").addEventListener("click", function () {
-        var u = F.authInst.currentUser; msg.textContent = ""; msg.style.color = "#b91c1c";
-        if (!u) { msg.textContent = "سجل الدخول أولاً"; return; }
-        var ph = document.getElementById("fbPhone").value.trim();
-        if (!ph) { msg.textContent = "اكتب رقم التليفون أولاً"; return; }
-        F.fs.setDoc(F.fs.doc(F.dbInst, "recovery", u.uid), { phone: ph, email: u.email || "", updatedAt: Date.now() }, { merge: true }).then(function () {
-          msg.style.color = "#0f766e"; msg.textContent = "تم حفظ رقم التليفون للاسترجاع";
-        }).catch(function (e) { msg.textContent = "خطأ: " + (e && e.code ? e.code : e); });
-      });
-    }).catch(function (e) {
-      var st = document.getElementById("fbSyncState");
-      if (st) st.textContent = "تعذر تحميل Firebase (تحقق من الإنترنت وإعدادات المشروع)";
-    });
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ui); else ui();
-})();
-</script>
-<script>
-// Firebase sync: configuration lives in window.FIREBASE_CONFIG in the sync script immediately above this main script. Empty config = local-only, unchanged behaviour.
 
 {
 const GENERIC=true;
@@ -1291,6 +1049,7 @@ function migrate(){if((S.meta.v||1)>=2)return false;for(const k in S.months)S.mo
  if(B['Aya Expense']!=null||B['Anas Expense']!=null){B.Family=(+B['Aya Expense']||0)+(+B['Anas Expense']||0);delete B['Aya Expense'];delete B['Anas Expense']}
  S.meta.budget=B;S.meta.budgetWho=bw;if(!S.meta.people||!S.meta.people.length)S.meta.people=clone(DEFPEOPLE);S.meta.v=2;return true}
 const cacheLocal=()=>{if(ARV)return;try{localStorage.setItem('mm_data',JSON.stringify(S));localStorage.setItem('mm_changed',String(Date.now()))}catch(e){}
+ try{if(!FB.ap&&fbAct())fbSoon()}catch(e){}
  {let skip=false;try{skip=SY.applying}catch(e){skip=true}if(skip)return}
  if(window.Android&&window.Android.autoBackup){if(window.Android.readBackup){try{syncSoon()}catch(e){}}else{clearTimeout(ABT);ABT=setTimeout(()=>{try{window.Android.autoBackup(backupData())}catch(e){}},4000)}}};
 try{const c=JSON.parse(localStorage.getItem('mm_data')||'null');if(c&&c.meta){S={meta:fixMeta(c.meta),months:c.months||{}}}}catch(e){}
@@ -1327,6 +1086,7 @@ async function boot(){
  const pm=shift(mkey(today()),-1);if(S.meta.lastReview!==pm&&(S.months[pm]||[]).length){S.meta.lastReview=pm;saveMeta();setTimeout(()=>{if(!$('#sheet').classList.contains('open')){msM=null;view='more';sub='mstart';render();scrollTo(0,0)}},700)}
  else if(S.meta.weekly!==false){const ws=weekStart(today()),pw=addDays(ws,-7);if(lsg('mm_lastweek','')!==ws&&allTx().some(x=>x.t==='exp'&&x.d>=pw&&x.d<ws)){lss('mm_lastweek',ws);setTimeout(()=>{if(!$('#sheet').classList.contains('open'))weekSheet(pw)},900)}else lss('mm_lastweek',ws)}
  lockBoot();
+ try{fbBoot()}catch(e){}
 }
 let subbed=false;
 function afterLoad(){const a=migrate(),b=migrate3();if(a||b){saveMeta();if(a)Object.keys(S.months).forEach(saveMonth)}runRecurring();if(!subbed&&mode==='cloud'){subbed=true;subscribe()}}
@@ -1675,9 +1435,9 @@ function syncApply(fin,note){SY.applying=true;try{const months={};for(const x of
   const D={meta:fixMeta(fin.meta),months};yEnforce(D);S=D;try{localStorage.setItem('mm_data',JSON.stringify(S))}catch(e){}}finally{SY.applying=false}
  const out=curData();setBase(out);syncWrite(out);SY.last=Date.now();lss('mm_sync_last',String(SY.last));SY.err='';render();if(note)toast(note)}
 function syncWrite(d){try{window.Android.autoBackup(JSON.stringify({app:'masarif',v:1,exported:today(),dev:myDev(),at:Date.now(),meta:d.meta,tx:d.tx}))}catch(e){}}
-function syncNow(){if(ARV)return;if(!(window.Android&&window.Android.readBackup&&window.Android.autoBackup))return;if(!gdInfo().name)return;if(SY.busy){const sh=$('#sheet');if(sh&&sh.classList.contains('open')&&$('#sc_go'))return;if(Date.now()-SY.busyAt<20000&&!$('#sc_go'))return;SY.busy=false;SY.tok=(SY.tok||0)+1}SY.req=Date.now();clearTimeout(SY.wt);SY.wt=setTimeout(()=>{if(SY.req){SY.req=0;SY.err=t('syncNoRead');syncLbl()}},25000);try{window.Android.readBackup()}catch(e){}}
+function syncNow(){if(ARV)return;try{if(fbOn()){if(window.Android&&window.Android.autoBackup&&gdInfo().name&&Date.now()-(+lsg('mm_fb_dbk','0'))>216e5){lss('mm_fb_dbk',String(Date.now()));syncWrite(curData())}return}}catch(e){}if(!(window.Android&&window.Android.readBackup&&window.Android.autoBackup))return;if(!gdInfo().name)return;if(SY.busy){const sh=$('#sheet');if(sh&&sh.classList.contains('open')&&$('#sc_go'))return;if(Date.now()-SY.busyAt<20000&&!$('#sc_go'))return;SY.busy=false;SY.tok=(SY.tok||0)+1}SY.req=Date.now();clearTimeout(SY.wt);SY.wt=setTimeout(()=>{if(SY.req){SY.req=0;SY.err=t('syncNoRead');syncLbl()}},25000);try{window.Android.readBackup()}catch(e){}}
 function syncSoon(){clearTimeout(SY.tm);SY.tm=setTimeout(syncNow,3000)}
-function driveCheck(txt){SY.req=0;clearTimeout(SY.wt);let R0;try{R0=JSON.parse(txt)}catch(e){SY.err=t('syncBad');syncLbl();return}
+function driveCheck(txt){SY.req=0;clearTimeout(SY.wt);try{if(fbOn()){syncLbl();return}}catch(e){}let R0;try{R0=JSON.parse(txt)}catch(e){SY.err=t('syncBad');syncLbl();return}
  if(!R0||R0.app!=='masarif'||!R0.meta||!Array.isArray(R0.tx)){SY.err=t('syncBad');syncLbl();return}
  if(SY.busy)return;const B0=syncBase();let L0=curData();
  if(B0){const sy=S.meta._sy=S.meta._sy||{mt:{},del:{}};sy.mt=sy.mt||{};sy.del=sy.del||{};const now=Date.now();syStamp(['meta'],L0.meta,B0.meta,sy,now);syStamp(['tx'],L0.tx,B0.tx,sy,now);try{localStorage.setItem('mm_data',JSON.stringify(S))}catch(e){}L0=curData()}
@@ -1697,10 +1457,268 @@ function driveCheck(txt){SY.req=0;clearTimeout(SY.wt);let R0;try{R0=JSON.parse(t
   $('#sc_l').onclick=()=>{C.forEach(c=>c.pick='l');mark()};$('#sc_r').onclick=()=>{C.forEach(c=>c.pick='r');mark()};
   $('#sc_no').onclick=()=>{SY.busy=false;SY.tok++;closeSheet();SY.err=t('syncWait');syncLbl()};
   $('#sc_go').onclick=()=>{if(tok!==SY.tok)return closeSheet();SY.busy=false;SY.tok++;closeSheet();syncApply(sResolve(m,C),t('syncMerged'))}};show()}
-function syncLbl(){const e=$('#sync');if(!e)return;if(!(window.Android&&window.Android.readBackup&&gdInfo().name))return;
+function syncLbl(){const e=$('#sync');if(!e)return;try{if(fbLbl())return}catch(x){}if(!(window.Android&&window.Android.readBackup&&gdInfo().name))return;
  if(!SY.last)SY.last=+lsg('mm_sync_last','0')||0;e.textContent=SY.err?'⚠ '+SY.err:SY.last?t('syncOkL').replace('{t}',new Date(SY.last).toLocaleTimeString(L==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'})):t('syncOn')}
 
 const gdInfo=()=>{try{return JSON.parse(window.Android.backupInfo())||{}}catch(e){return {}}};
+// ---------- account sync (Firebase) ----------
+// Every device keeps working on its own copy (mm_data). The cloud holds the same data split in small
+// pieces: one piece per meta field (m.<field>), one per month of transactions (t.YYYY-MM) and one per
+// closed-year archive (a.YYYY.<closedAt>). Pieces are stored under their content hash
+// (users/{uid}/d/<key>@<hash>), and the root document users/{uid} lists which hash each key has now
+// plus a revision number. A device writes its pieces first and then moves the root forward in a
+// transaction that only succeeds if nobody else moved it meanwhile, so a half-written upload is never
+// visible and two devices can never overwrite each other. Merging reuses the Drive merge (base = the
+// last state both sides agreed on, stored in mm_fb_base), so edits made offline or on two devices at
+// once are combined item by item; real clashes are asked about; deletions are remembered (_sy.del).
+const FBCFG={apiKey:"AIzaSyAaMXeNrTUqJRz0K84g4Pgo34XTNbBUX78",authDomain:"masarif-2271f.firebaseapp.com",projectId:"masarif-2271f",appId:"1:711460147015:web:494661a27f1c3015c30662"};
+const FBV='10.12.2',FBCH=300000;
+const FB={F:null,ld:null,u:null,st:'off',err:'',busy:false,again:false,tm:0,rt:0,un:null,rev:-1,ap:false,cf:false,ask:false,tab:'in',em:'',pw:'',show:false,msg:'',ok:'',devs:null,devAt:0};
+const fbOn=()=>lsg('mm_fb','')==='1';
+const FBT={ar:{
+ title:'المزامنة بين الأجهزة',note:'سجّل دخولك بنفس الحساب على الموبايل والكمبيوتر، وأي تعديل على جهاز هيوصل للتاني لوحده، حتى لو اتعمل والنت فاصل.',
+ tIn:'دخول',tUp:'حساب جديد',em:'الإيميل',pw:'كلمة السر',pwShow:'إظهار',pwHide:'إخفاء',bIn:'دخول',bUp:'اعمل الحساب',forgot:'نسيت كلمة السر؟',
+ loading:'بيحمّل المزامنة…',loadErr:'مش قادر يحمّل المزامنة. اتأكد من النت وجرّب تاني.',retry:'جرّب تاني',
+ resetSent:'بعتنا لينك تغيير كلمة السر على إيميلك.',needEm:'اكتب الإيميل الأول.',needBoth:'اكتب الإيميل وكلمة السر.',
+ verT:'أكّد إيميلك',verN:'بعتنا رسالة تأكيد على {e}. افتح اللينك اللي فيها، وبعدين ارجع ودوس «أكدت». المزامنة مش هتشتغل غير بعد التأكيد.',verDone:'أكدت',verAgain:'ابعت الرسالة تاني',verSent:'اتبعتت رسالة تأكيد جديدة.',verNot:'لسه الإيميل مش متأكد. افتح اللينك اللي في الرسالة (بص في السبام كمان).',
+ acc:'الحساب',stOk:'متزامن',stSync:'بيزامن…',stWait:'مستني النت',stErr:'فيه مشكلة في المزامنة',stAsk:'مستني ردك',last:'آخر مزامنة',never:'لسه',pend:'تعديلات مستنية ترفع',now:'زامن دلوقتي',
+ devs:'الأجهزة المتصلة',thisDev:'الجهاز ده',seen:'آخر ظهور',out:'خروج',del:'مسح الحساب',restore:'رجّع بيانات الجهاز اللي قبل المزامنة',restoreQ:'هترجع بيانات الجهاز زي ما كانت قبل أول مزامنة، والنسخة دي هتتزامن مع باقي الأجهزة. أكمل؟',restored:'اتطرجعت البيانات',
+ driveOff:'مزامنة جوجل درايف التلقائية متوقفة طول ما المزامنة دي شغالة، والملف على درايف بيتحدث كنسخة احتياطية بس.',
+ outT:'خروج من المزامنة',outN:'تعمل إيه في البيانات اللي على الجهاز ده؟',outKeep:'اخرج وسيب البيانات على الجهاز',outWipe:'اخرج وامسح البيانات من الجهاز',outDone:'خرجت من المزامنة',
+ delT:'مسح الحساب نهائيًا',delN:'هيتمسح حسابك وكل بياناتك من السحابة ومش هترجع. البيانات اللي على الجهاز ده هتفضل زي ما هي. اكتب كلمة السر للتأكيد.',delGo:'امسح الحساب',delDone:'اتمسح الحساب من السحابة',
+ upT:'ترفع بيانات الجهاز ده؟',upN:'الحساب لسه فاضي على السحابة، والجهاز ده عليه {n} حركة. تحب ترفعها للحساب؟',upYes:'ارفعها للحساب',upEmpty:'ابدأ بحساب فاضي',later:'مش دلوقتي (خروج)',
+ bothT:'الحساب والجهاز عليهم بيانات',bothN:'على السحابة {r} حركة، وعلى الجهاز ده {l} حركة. تعمل إيه؟',bothMerge:'ادمجهم (الأفضل)',bothCloud:'استخدم بيانات الحساب بس',bothLocal:'استخدم بيانات الجهاز بس',bothMergeN:'الدمج بيجمع الاتنين، ولو نفس الحاجة مختلفة بيسألك تختار.',
+ otherT:'البيانات اللي هنا من حساب تاني',otherN:'البيانات اللي على الجهاز ده اتزامنت قبل كده مع حساب تاني، ومش هترفع للحساب ده. تعمل إيه؟',otherWipe:'امسحها وكمّل بالحساب ده',
+ empty0:'اتعملت نسخة احتياطية من بيانات الجهاز قبل التغيير، وتقدر ترجعها من هنا.',
+ eWrong:'الإيميل أو كلمة السر غلط.',eUsed:'الإيميل ده عليه حساب بالفعل. ادخل بيه من تابة «دخول».',eWeak:'كلمة السر لازم تبقى ٦ حروف أو أرقام على الأقل.',eMail:'الإيميل مكتوب غلط.',eMany:'محاولات كتير. استنى شوية وجرّب تاني.',eNet:'مفيش اتصال بالنت.',eRecent:'لازم تكتب كلمة السر تاني للتأكيد.',
+ ePerm:'السحابة رفضت الوصول. سجّل خروج وادخل تاني، ولو المشكلة فضلت يبقى قواعد الحماية محتاجة تتظبط.',eAuth:'سجّل دخولك تاني.',eArg:'فيه بيانات السحابة مش قابلاها. التعديلات محفوظة على الجهاز.',eQuota:'اتخطيت الحد المسموح النهارده، هنكمل بعدين.',eOther:'حصلت مشكلة: {c}',
+ merged:'اتزامنت التعديلات من جهاز تاني',ago:'من {n} دقيقة',justNow:'دلوقتي'
+},en:{
+ title:'Sync across devices',note:'Sign in with the same account on your phone and computer. Any change on one device reaches the other, even if it was made offline.',
+ tIn:'Sign in',tUp:'New account',em:'Email',pw:'Password',pwShow:'Show',pwHide:'Hide',bIn:'Sign in',bUp:'Create account',forgot:'Forgot password?',
+ loading:'Loading sync…',loadErr:"Couldn't load sync. Check your connection and try again.",retry:'Try again',
+ resetSent:'We sent a password reset link to your email.',needEm:'Type your email first.',needBoth:'Type your email and password.',
+ verT:'Confirm your email',verN:'We sent a confirmation message to {e}. Open its link, then come back and tap "I confirmed". Sync starts only after that.',verDone:'I confirmed',verAgain:'Send it again',verSent:'A new confirmation message was sent.',verNot:'The email is not confirmed yet. Open the link in the message (check spam too).',
+ acc:'Account',stOk:'Synced',stSync:'Syncing…',stWait:'Waiting for internet',stErr:'Sync problem',stAsk:'Waiting for your answer',last:'Last sync',never:'not yet',pend:'changes waiting to upload',now:'Sync now',
+ devs:'Connected devices',thisDev:'This device',seen:'Last seen',out:'Sign out',del:'Delete account',restore:'Restore the data this device had before sync',restoreQ:"This device's data goes back to how it was before the first sync, and that copy then syncs to your other devices. Continue?",restored:'Data restored',
+ driveOff:'Google Drive auto-sync is paused while this sync is on; the Drive file is still updated as a backup.',
+ outT:'Sign out of sync',outN:'What should happen to the data on this device?',outKeep:'Sign out and keep the data here',outWipe:'Sign out and erase the data here',outDone:'Signed out of sync',
+ delT:'Delete account for good',delN:'Your account and all its data in the cloud will be deleted for good. The data on this device stays. Type your password to confirm.',delGo:'Delete account',delDone:'Account deleted from the cloud',
+ upT:"Upload this device's data?",upN:'The account is empty in the cloud and this device has {n} entries. Upload them to the account?',upYes:'Upload to the account',upEmpty:'Start with an empty account',later:'Not now (sign out)',
+ bothT:'Both the account and this device have data',bothN:'The cloud has {r} entries and this device has {l}. What should happen?',bothMerge:'Merge them (best)',bothCloud:"Use the account's data only",bothLocal:"Use this device's data only",bothMergeN:'Merging keeps both; where the same thing differs you choose.',
+ otherT:'The data here belongs to another account',otherN:"This device's data was synced with another account before, so it won't be uploaded to this one. What should happen?",otherWipe:'Erase it and continue with this account',
+ empty0:"A backup of this device's data was kept before the change; you can restore it here.",
+ eWrong:'Wrong email or password.',eUsed:'This email already has an account. Sign in from the "Sign in" tab.',eWeak:'The password needs at least 6 characters.',eMail:'The email looks wrong.',eMany:'Too many attempts. Wait a little and try again.',eNet:'No internet connection.',eRecent:'Type your password again to confirm.',
+ ePerm:'The cloud refused access. Sign out and in again; if it persists, the security rules need fixing.',eAuth:'Please sign in again.',eArg:"The cloud didn't accept some data. Your changes are kept on this device.",eQuota:"Today's limit was reached; sync will continue later.",eOther:'Something went wrong: {c}',
+ merged:'Changes from another device were synced',ago:'{n} min ago',justNow:'just now'
+}};
+const ft=(k,o)=>{let s=(FBT[L]||FBT.ar)[k];if(s==null)s=FBT.ar[k]||k;if(o)for(const q in o)s=s.split('{'+q+'}').join(o[q]);return s};
+function fbHash(s){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+ h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+ return (h2>>>0).toString(36)+(h1>>>0).toString(36)+s.length.toString(36)}
+function fbKeys(D){const o={};for(const k of Object.keys(D.meta||{}))if(D.meta[k]!==undefined)o['m.'+k]=canon(D.meta[k]);
+ const mo={};for(const x of D.tx||[]){if(!x||typeof x.d!=='string')continue;const m=mkey(x.d);(mo[m]=mo[m]||[]).push(x)}
+ for(const m of Object.keys(mo))o['t.'+m]=canon(mo[m]);return o}
+function fbData(J){const meta={},tx=[];for(const k of Object.keys(J).sort()){if(k.startsWith('m.'))meta[k.slice(2)]=JSON.parse(J[k]);else if(k.startsWith('t.'))tx.push(...JSON.parse(J[k]))}return {meta,tx}}
+function fbBase(){try{const b=JSON.parse(localStorage.getItem('mm_fb_base')||'null');return b&&FB.u&&b.uid===FB.u.uid?b:null}catch(e){return null}}
+function fbSetBase(rev,D){try{localStorage.setItem('mm_fb_base',JSON.stringify({uid:FB.u.uid,rev,D}))}catch(e){try{localStorage.removeItem('mm_fb_base')}catch(e2){}}}
+const fbAct=()=>!!(FB.u&&FB.u.emailVerified);
+function fbErr(e){const c=String((e&&e.code)||e||'').replace(/^firestore\//,'');
+ if(/network-request-failed|unavailable|deadline-exceeded|offline|timeout/.test(c))return ['wait',ft('eNet')];
+ if(/permission-denied/.test(c))return ['err',ft('ePerm')];
+ if(/unauthenticated|user-token-expired|user-disabled|invalid-user-token|requires-recent-login/.test(c))return ['err',ft('eAuth')];
+ if(/invalid-argument|invalid_argument/.test(c))return ['err',ft('eArg')];
+ if(/resource-exhausted|quota/.test(c))return ['wait',ft('eQuota')];
+ return ['err',ft('eOther',{c:c||'?'})]}
+function fbAuthMsg(e){const c=String((e&&e.code)||'');
+ if(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c))return ft('eWrong');if(/email-already-in-use/.test(c))return ft('eUsed');
+ if(/weak-password/.test(c))return ft('eWeak');if(/invalid-email|missing-email/.test(c))return ft('eMail');if(/too-many-requests/.test(c))return ft('eMany');
+ if(/network-request-failed/.test(c))return ft('eNet');if(/requires-recent-login/.test(c))return ft('eRecent');return ft('eOther',{c:c||String(e&&e.message||e)})}
+function fbLoad(){if(FB.ld)return FB.ld;
+ FB.ld=(window.__FB_MOCK?Promise.resolve(window.__FB_MOCK):Promise.all(['app','auth','firestore'].map(n=>import('https://www.gstatic.com/firebasejs/'+FBV+'/firebase-'+n+'.js')))).then(([A,U,Q])=>{
+  const app=A.initializeApp(FBCFG);FB.F={U,Q,auth:U.getAuth(app),db:Q.getFirestore(app)};
+  U.onAuthStateChanged(FB.F.auth,u=>fbUser(u));return FB.F}).catch(e=>{FB.ld=null;FB.st='load';FB.err=ft('loadErr');fbPaint();throw e});
+ return FB.ld}
+function fbInit(){if(!FB.ld){if(FB.st==='off'||FB.st==='load')FB.st='loading';fbPaint()}return fbLoad().catch(()=>{})}
+function fbUser(u){FB.u=u||null;
+ if(!u){if(FB.un){try{FB.un()}catch(e){}FB.un=null}FB.st='out';FB.rev=-1;fbPaint();return}
+ lss('mm_fb','1');
+ if(!u.emailVerified){FB.st='verify';fbPaint();return}
+ fbStart()}
+function fbRoot(){return FB.F.Q.doc(FB.F.db,'users',FB.u.uid)}
+function fbDocRef(id){return FB.F.Q.doc(FB.F.db,'users',FB.u.uid,'d',id)}
+function fbStart(){if(FB.un)return;
+ try{const s=syncBase();if(s)setBase(null)}catch(e){}
+ FB.st='sync';fbPaint();
+ FB.un=FB.F.Q.onSnapshot(fbRoot(),s=>{const r=s.exists()?s.data():null,rv=r?r.rev:0;if(rv!==FB.rev||!r)fbSoon(300)},e=>{const [st,m]=fbErr(e);FB.st=st;FB.err=m;fbPaint();if(st==='wait')fbRetry()});
+ fbDevPing();fbSoon(50)}
+function fbSoon(ms){if(!fbAct())return;clearTimeout(FB.tm);FB.tm=setTimeout(fbSync,ms==null?2500:ms)}
+function fbRetry(){clearTimeout(FB.rt);FB.rt=setTimeout(()=>{if(fbAct())fbSync()},20000)}
+const fbUiBusy=()=>$('#sheet').classList.contains('open')||LOCKED||['INPUT','TEXTAREA','SELECT'].includes((document.activeElement||{}).tagName);
+const fbTxN=D=>(D&&D.tx||[]).length;
+async function fbGetJ(R,baseJ){const J={};
+ for(const k of Object.keys(R.k||{})){if(k.startsWith('a.'))continue;const h=R.k[k];if(baseJ&&baseJ[k]!=null&&fbHash(baseJ[k])===h){J[k]=baseJ[k];continue}
+  const n=(R.c&&R.c[k])||1;let s='';for(let i=0;i<n;i++){const d=await FB.F.Q.getDoc(fbDocRef(k+'@'+h+(i?'~'+i:'')));if(!d.exists())throw {code:'masarif/stale'};s+=d.data().j}
+  if(fbHash(s)!==h)throw {code:'masarif/stale'};J[k]=s}
+ return J}
+async function fbPut(k,s){const h=fbHash(s),n=Math.max(1,Math.ceil(s.length/FBCH));
+ for(let i=0;i<n;i++)await FB.F.Q.setDoc(fbDocRef(k+'@'+h+(i?'~'+i:'')),{j:s.slice(i*FBCH,(i+1)*FBCH),n});return [h,n]}
+async function fbArchKeys(D,R,up){const want={},cn={};const Ys=(D.meta&&D.meta.years)||{};
+ for(const y of Object.keys(Ys)){const at=Ys[y]&&Ys[y].at;if(!at)continue;const k='a.'+y+'.'+at;
+  if(R&&R.k&&R.k[k]){want[k]=R.k[k];cn[k]=(R.c&&R.c[k])||1;continue}
+  if(!up)continue;const mk=lsg('mm_arcat_'+y,'');if(mk&&mk!==String(at))continue;
+  const rec=await arcGetA(y);if(!rec)continue;const [h,n]=await fbPut(k,canon(rec));want[k]=h;cn[k]=n}
+ return [want,cn]}
+async function fbArchPull(D,R){const Ys=(D.meta&&D.meta.years)||{};
+ for(const y of Object.keys(Ys)){const at=Ys[y]&&Ys[y].at;const k='a.'+y+'.'+at;if(!at||!R||!R.k||!R.k[k])continue;
+  const mk=lsg('mm_arcat_'+y,'');const have=await arcGetA(y);if(have&&(!mk||mk===String(at)))continue;
+  try{const n=(R.c&&R.c[k])||1;let s='';for(let i=0;i<n;i++){const d=await FB.F.Q.getDoc(fbDocRef(k+'@'+R.k[k]+(i?'~'+i:'')));if(!d.exists())throw 0;s+=d.data().j}
+   if(fbHash(s)!==R.k[k])continue;const rec=JSON.parse(s);delete ARC[y];if(await arcPut(y,rec))lss('mm_arcat_'+y,String(at))}catch(e){}}}
+// accounts first synced by the 7.7/7.8 build kept the meta fields on users/{uid} and each month in users/{uid}/months/{YYYY-MM}
+async function fbLegacy(R){const meta={};for(const k of Object.keys(R))if(k!=='rev')meta[k]=R[k];const tx=[];
+ try{const q=await FB.F.Q.getDocs(FB.F.Q.collection(FB.F.db,'users',FB.u.uid,'months'));q.docs.forEach(d=>{const v=d.data();if(v&&Array.isArray(v.tx))tx.push(...v.tx)})}catch(e){if(!Object.keys(meta).length)throw e}
+ return {meta:Object.keys(meta).length?fixMeta(clone(meta)):{},tx}}
+function fbLegacyDrop(){const Q=FB.F.Q;Q.getDocs(Q.collection(FB.F.db,'users',FB.u.uid,'months')).then(q=>q.docs.forEach(d=>Q.deleteDoc(d.ref).catch(()=>{}))).catch(()=>{});Q.deleteDoc(Q.doc(FB.F.db,'recovery',FB.u.uid)).catch(()=>{})}
+async function fbArchNeed(D,R){const Ys=(D.meta&&D.meta.years)||{};for(const y of Object.keys(Ys)){const at=Ys[y]&&Ys[y].at;if(!at||(R&&R.k&&R.k['a.'+y+'.'+at]))continue;const mk=lsg('mm_arcat_'+y,'');if(mk&&mk!==String(at))continue;if(await arcGetA(y))return true}return false}
+async function fbPush(D,R){const J=fbKeys(D),want={},cn={};
+ for(const k of Object.keys(J)){const h=fbHash(J[k]);if(R&&R.k&&R.k[k]===h){want[k]=h;cn[k]=(R.c&&R.c[k])||1;continue}const [h2,n]=await fbPut(k,J[k]);want[k]=h2;cn[k]=n}
+ const [aw,ac]=await fbArchKeys(D,R,true);Object.assign(want,aw);Object.assign(cn,ac);
+ const rev0=R?R.rev||0:0,Q=FB.F.Q;
+ const rev=await Q.runTransaction(FB.F.db,async tr=>{const s=await tr.get(fbRoot());const cur=s.exists()?s.data().rev||0:0;if(cur!==rev0)throw {code:'masarif/race'};
+  tr.set(fbRoot(),{v:1,rev:cur+1,at:Date.now(),dev:myDev(),k:want,c:cn});return cur+1});
+ if(R&&R.k)for(const k of Object.keys(R.k))if(want[k]!==R.k[k]){const n=(R.c&&R.c[k])||1;for(let i=0;i<n;i++)Q.deleteDoc(fbDocRef(k+'@'+R.k[k]+(i?'~'+i:''))).catch(()=>{})}
+ return rev}
+function fbApply(fin){FB.ap=true;SY.applying=true;try{const months={};for(const x of sDedupe(fin.tx||[])){if(!x||typeof x.d!=='string')continue;(months[mkey(x.d)]=months[mkey(x.d)]||[]).push(x)}
+  const D={meta:fixMeta(fin.meta),months};yEnforce(D);S=D;try{localStorage.setItem('mm_data',JSON.stringify(S))}catch(e){}}finally{SY.applying=false;FB.ap=false}}
+function fbOwnerOk(){const o=lsg('mm_fb_owner','');return !o||o===FB.u.uid}
+function fbKeepPre(){const L0=curData();if(!fbTxN(L0))return;try{localStorage.setItem('mm_fb_pre',JSON.stringify({at:Date.now(),meta:L0.meta,tx:L0.tx}))}catch(e){}}
+function fbChoose(title,note,opts){return new Promise(res=>{FB.ask=true;fbPaint();const go=v=>{FB.ask=false;closeSheet();res(v)};
+ const show=()=>{if($('#sheet').classList.contains('open')||LOCKED){setTimeout(show,1200);return}
+  openSheet(title,`<p class="note" style="margin-top:0">${note}</p><div class="btns" style="flex-direction:column">${opts.map(([v,l,c])=>`<button class="btn ${c||'ghost'}" data-fbch="${v}">${l}</button>`).join('')}</div>`);
+  $('#sbox').querySelectorAll('[data-fbch]').forEach(b=>b.onclick=()=>go(b.dataset.fbch));const x=$('#sbox').querySelector('[data-close]');if(x)x.onclick=()=>go('later')};show()})}
+async function fbSignOut(wipe){try{if(FB.un)FB.un();}catch(e){}FB.un=null;lss('mm_fb','');try{localStorage.removeItem('mm_fb_base')}catch(e){}
+ if(wipe){S={meta:defMeta(),months:{}};try{localStorage.setItem('mm_data',JSON.stringify(S));localStorage.removeItem('mm_fb_owner');localStorage.removeItem('mm_fb_pre')}catch(e){}curM=latestMonth()}
+ try{await FB.F.U.signOut(FB.F.auth)}catch(e){}FB.st='out';FB.devs=null;FB.devL=0;render()}
+function fbCf(C,m){return new Promise(res=>{FB.cf=true;FB.st='ask';fbPaint();
+ const show=()=>{if($('#sheet').classList.contains('open')||LOCKED){setTimeout(show,1500);return}
+  openSheet(t('syncCfT'),`<p class="note" style="margin-top:0">${t('syncCfN').replace('{n}',C.length)}</p><div class="btns" style="margin:0 0 10px"><button class="btn ghost sm" id="sc_l">${t('syncAllHere')}</button><button class="btn ghost sm" id="sc_r">${t('syncAllThere')}</button></div>
+  <div class="scl">${C.slice(0,200).map((c,i)=>`<div class="scr"><b>${sDesc(c)}</b><div class="seg"><button data-sci="${i}" data-scv="l" class="on">${t('syncHere')}: ${sVal(c.l,c.path)}</button><button data-sci="${i}" data-scv="r">${t('syncThere')}: ${sVal(c.r,c.path)}</button></div></div>`).join('')}</div>
+  <div class="btns"><button class="btn acc" id="sc_go">${t('syncApplyB')}</button><button class="btn ghost" id="sc_no">${t('later')}</button></div>`);
+  const mark=()=>$('#sbox').querySelectorAll('[data-sci]').forEach(b=>b.classList.toggle('on',C[+b.dataset.sci].pick===b.dataset.scv));
+  $('#sbox').querySelectorAll('[data-sci]').forEach(b=>b.onclick=()=>{C[+b.dataset.sci].pick=b.dataset.scv;mark()});
+  $('#sc_l').onclick=()=>{C.forEach(c=>c.pick='l');mark()};$('#sc_r').onclick=()=>{C.forEach(c=>c.pick='r');mark()};
+  const done=v=>{FB.cf=false;closeSheet();res(v)};$('#sc_no').onclick=()=>done(null);const x=$('#sbox').querySelector('[data-close]');if(x)x.onclick=()=>done(null);
+  $('#sc_go').onclick=()=>done(sResolve(m,C))};show()})}
+async function fbSync(){if(!fbAct()||!FB.F||ARV||FB.cf||FB.ask)return;if(FB.busy){FB.again=true;return}
+ if(fbUiBusy()&&!FB.force){clearTimeout(FB.tm);FB.tm=setTimeout(fbSync,2000);return}
+ FB.busy=true;FB.again=false;FB.st='sync';fbPaint();let note='';
+ try{
+  const Q=FB.F.Q,rs=await Q.getDoc(fbRoot()),R=rs.exists()?rs.data():null;
+  let B=fbBase();if(B&&R&&B.rev>R.rev)B=null;
+  let L0=curData();const hasL=fbTxN(L0)>0,own=fbOwnerOk();
+  const leg=!!(R&&R.v==null);let Rd=null;if(leg){B=null;Rd=await fbLegacy(R)}else if(R){const bJ=B?fbKeys(B.D):null;Rd=fbData(await fbGetJ(R,bJ))}
+  let fin=null;
+  if(!B){// first sync of this account on this device
+   if(!R||!fbTxN(Rd)&&!Object.keys(Rd.meta).length){
+    if(hasL&&!own){const v=await fbChoose(ft('otherT'),ft('otherN'),[['wipe',ft('otherWipe'),'acc'],['later',ft('later')]]);if(v!=='wipe'){FB.busy=false;return fbSignOut(false)}fbKeepPre();fin={meta:defMeta(),tx:[]}}
+    else if(hasL){const v=await fbChoose(ft('upT'),ft('upN',{n:fbTxN(L0)}),[['up',ft('upYes'),'acc'],['empty',ft('upEmpty')],['later',ft('later')]]);if(v==='later'){FB.busy=false;return fbSignOut(false)}if(v==='empty'){fbKeepPre();fin={meta:defMeta(),tx:[]}}else fin=L0}
+    else fin=L0}
+   else if(!hasL)fin=Rd;
+   else if(!own){const v=await fbChoose(ft('otherT'),ft('otherN'),[['wipe',ft('otherWipe'),'acc'],['later',ft('later')]]);if(v!=='wipe'){FB.busy=false;return fbSignOut(false)}fbKeepPre();fin=Rd}
+   else{const v=await fbChoose(ft('bothT'),ft('bothN',{r:fbTxN(Rd),l:fbTxN(L0)})+'<br>'+ft('bothMergeN'),[['merge',ft('bothMerge'),'acc'],['cloud',ft('bothCloud')],['local',ft('bothLocal')],['later',ft('later')]]);
+    if(v==='later'){FB.busy=false;return fbSignOut(false)}fbKeepPre();
+    if(v==='cloud')fin=Rd;else if(v==='local')fin=L0;else fin=null}
+   L0=curData()}
+  if(!fin){// three-way merge: base = last agreed state
+   if(B){const sy=S.meta._sy=S.meta._sy||{mt:{},del:{}};sy.mt=sy.mt||{};sy.del=sy.del||{};syStamp(['meta'],L0.meta,B.D.meta,sy,Date.now());syStamp(['tx'],L0.tx,B.D.tx,sy,Date.now());try{localStorage.setItem('mm_data',JSON.stringify(S))}catch(e){}L0=curData()}
+   if(!Rd)fin=L0;
+   else{const sL=L0.meta._sy||{},sR=Rd.meta._sy||{};MX={mtL:sL.mt||{},mtR:sR.mt||{},delL:sL.del||{},delR:sR.del||{}};
+    if(canon(L0)===canon(Rd))fin=L0;
+    else{const C=[];const m={meta:mgVal(['meta'],L0.meta,Rd.meta,B?B.D.meta:undefined,C),tx:mgArr(['tx'],L0.tx,Rd.tx,B?B.D.tx:null,C)};
+     m.meta._sy={mt:syMergeMaps(sL.mt,sR.mt),del:syMergeMaps(sL.del,sR.del)};
+     if(C.length){FB.busy=false;const r=await fbCf(C,m);if(!r){FB.st='ask';FB.err='';fbPaint();return}FB.busy=true;
+      if(canon(curData())!==canon(L0)){FB.busy=false;FB.again=false;return fbSoon(100)}fin=r}
+     else fin=sResolve(m,C)}}}
+  // apply locally when the result differs from what this device shows
+  if(canon(fin)!==canon(L0)){fbApply(fin);fin=curData();if(R)note=ft('merged')}
+  if(R)await fbArchPull(fin,R);
+  let rev=R?R.rev:0;
+  if(leg||!R||!Rd||canon(fin)!==canon(Rd)||await fbArchNeed(fin,R))rev=await fbPush(fin,leg?{rev:0}:R);
+  if(leg)fbLegacyDrop();
+  FB.rev=rev;fbSetBase(rev,fin);lss('mm_fb_owner',FB.u.uid);lss('mm_fb_last',String(Date.now()));FB.st='ok';FB.err='';FB.force=false;
+  if(note){render();toast(note)}else fbPaint();
+ }catch(e){const c=e&&e.code;
+  if(c==='masarif/race'||c==='masarif/stale'){FB.busy=false;return fbSoon(400+Math.random()*800)}
+  const [st,m]=fbErr(e);FB.st=st;FB.err=m;fbPaint();if(st==='wait')fbRetry();console.warn('sync',e)}
+ finally{FB.busy=false;if(FB.again)fbSoon(300)}}
+function fbPendN(){const B=fbBase();if(!B)return 0;const a=fbKeys(B.D),b=fbKeys(curData());let n=0;for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(a[k]!==b[k])n++;return n}
+function fbDevName(){if(DESK)return L==='ar'?'كمبيوتر ويندوز':'Windows computer';if(window.Android)return L==='ar'?'موبايل أندرويد':'Android phone';if(/iPhone|iPad/.test(navigator.userAgent))return L==='ar'?'آيفون':'iPhone';return L==='ar'?'متصفح':'Browser'}
+function fbDevPing(){if(!fbAct()||Date.now()-FB.devAt<36e5)return;FB.devAt=Date.now();
+ FB.F.Q.setDoc(FB.F.Q.doc(FB.F.db,'users',FB.u.uid,'dev',myDev()),{name:fbDevName(),at:Date.now(),ver:String(updCur()||'')}).catch(()=>{})}
+async function fbDevList(){try{const q=await FB.F.Q.getDocs(FB.F.Q.collection(FB.F.db,'users',FB.u.uid,'dev'));FB.devs=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);fbPaint()}catch(e){}}
+async function fbDeleteAccount(pw){const U=FB.F.U,Q=FB.F.Q,u=FB.u;
+ await U.reauthenticateWithCredential(u,U.EmailAuthProvider.credential(u.email,pw));
+ try{if(FB.un)FB.un()}catch(e){}FB.un=null;
+ for(const c of ['d','dev']){const q=await Q.getDocs(Q.collection(FB.F.db,'users',u.uid,c));for(const d of q.docs)await Q.deleteDoc(d.ref)}
+ await Q.deleteDoc(fbRoot());await U.deleteUser(u);
+ lss('mm_fb','');try{localStorage.removeItem('mm_fb_base');localStorage.removeItem('mm_fb_owner')}catch(e){}FB.u=null;FB.st='out';render();toast(ft('delDone'))}
+function fbAgo(ts){if(!ts)return ft('never');const m=Math.round((Date.now()-ts)/6e4);return m<1?ft('justNow'):m<60?ft('ago',{n:m}):new Date(ts).toLocaleString(L==='ar'?'ar-EG':'en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+function fbLbl(){const e=$('#sync');if(!e)return false;if(!FB.u||!fbOn())return false;
+ const s=FB.st==='ok'?'● '+ft('stOk'):FB.st==='sync'?ft('stSync'):FB.st==='wait'?'⚠ '+ft('stWait'):FB.st==='ask'?ft('stAsk'):FB.st==='verify'?ft('verT'):FB.st==='err'?'⚠ '+ft('stErr'):'';if(!s)return false;e.textContent=s;return true}
+function fbPaint(){fbLbl();const c=document.querySelector('.card[data-sk="fbsync"] .fbb');if(c){const em=$('#fb_em'),pw=$('#fb_pw');if(em)FB.em=em.value;if(pw)FB.pw=pw.value;
+ const f=document.activeElement&&document.activeElement.id;c.innerHTML=fbBody();if(f&&$('#'+f)){const x=$('#'+f);x.focus();try{x.setSelectionRange(x.value.length,x.value.length)}catch(e){}}}}
+function fbBody(){const ea=s=>esc(s||'');
+ if(FB.st==='loading'||(!FB.F&&fbOn()&&FB.st!=='load'))return `<p class="note">${ft('loading')}</p>`;
+ if(FB.st==='load')return `<p class="note" style="color:var(--acc2)">${FB.err}</p><div class="btns"><button class="btn ghost sm" data-fb="retry">${ft('retry')}</button></div>`;
+ const msg=(FB.msg?`<p class="note" style="color:var(--acc2);margin:8px 0 0">${FB.msg}</p>`:'')+(FB.ok?`<p class="note" style="color:var(--good);margin:8px 0 0">${FB.ok}</p>`:'');
+ if(!FB.u)return `<div class="seg" style="margin-bottom:10px"><button class="${FB.tab==='in'?'on':''}" data-fb="tin">${ft('tIn')}</button><button class="${FB.tab==='up'?'on':''}" data-fb="tup">${ft('tUp')}</button></div>
+  <label class="f" for="fb_em">${ft('em')}</label><input class="in" id="fb_em" type="email" dir="ltr" autocomplete="email" value="${ea(FB.em)}">
+  <label class="f" for="fb_pw">${ft('pw')}</label><div style="display:flex;gap:8px"><input class="in" id="fb_pw" type="${FB.show?'text':'password'}" dir="ltr" autocomplete="${FB.tab==='up'?'new-password':'current-password'}" value="${ea(FB.pw)}" style="flex:1"><button class="mini" data-fb="eye" style="min-width:64px">${FB.show?ft('pwHide'):ft('pwShow')}</button></div>
+  <div class="btns" style="margin-top:12px"><button class="btn acc" data-fb="${FB.tab==='up'?'up':'in'}">${FB.tab==='up'?ft('bUp'):ft('bIn')}</button></div>
+  ${FB.tab==='in'?`<button class="lnk" data-fb="forgot" style="background:none;border:0;padding:8px 0 0;cursor:pointer">${ft('forgot')}</button>`:''}${msg}`;
+ if(!FB.u.emailVerified)return `<p style="margin:0 0 6px;font-weight:700">${ft('verT')}</p><p class="note" style="margin-top:0">${ft('verN',{e:'<b dir="ltr">'+ea(FB.u.email)+'</b>'})}</p>
+  <div class="btns"><button class="btn acc sm" data-fb="vdone">${ft('verDone')}</button><button class="btn ghost sm" data-fb="vsend">${ft('verAgain')}</button><button class="btn ghost sm" data-fb="out">${ft('out')}</button></div>${msg}`;
+ const st=FB.st==='ok'?`<b style="color:var(--good)">● ${ft('stOk')}</b>`:FB.st==='sync'?`<b>${ft('stSync')}</b>`:FB.st==='ask'?`<b>${ft('stAsk')}</b>`:`<b style="color:var(--acc2)">⚠ ${FB.st==='wait'?ft('stWait'):ft('stErr')}</b>`;
+ if(!FB.devL){FB.devL=1;setTimeout(fbDevList,0)}
+ const pn=fbPendN(),pre=lsg('mm_fb_pre','')!=='';
+ const dv=FB.devs?`<p class="f" style="margin:14px 0 4px">${ft('devs')}</p>${FB.devs.map(d=>`<div class="kv"><span>${esc(d.name||'—')}${d.id===myDev()?` <small class="note">· ${ft('thisDev')}</small>`:''}</span><span class="note">${ft('seen')}: ${fbAgo(d.at)}</span></div>`).join('')}`:'';
+ return `<div class="kv"><span>${ft('acc')}</span><b dir="ltr">${ea(FB.u.email)}</b></div>
+  <div class="kv"><span>${st}</span><span class="note">${ft('last')}: ${fbAgo(+lsg('mm_fb_last','0'))}</span></div>
+  ${FB.err&&FB.st!=='ok'?`<p class="note" style="color:var(--acc2);margin:6px 0 0">${FB.err}</p>`:''}
+  ${pn?`<p class="note" style="margin:6px 0 0"><span class="num">${pn}</span> ${ft('pend')}</p>`:''}
+  <div class="btns" style="margin-top:10px"><button class="btn acc sm" data-fb="now">${ft('now')}</button><button class="btn ghost sm" data-fb="out">${ft('out')}</button></div>
+  ${dv}
+  ${pre?`<p class="note" style="margin:12px 0 4px">${ft('empty0')}</p><div class="btns"><button class="btn ghost sm" data-fb="pre">${ft('restore')}</button></div>`:''}
+  ${window.Android&&window.Android.readBackup?`<p class="note" style="margin:12px 0 0">${ft('driveOff')}</p>`:''}
+  <div class="btns" style="margin-top:14px"><button class="btn ghost sm" style="color:var(--acc2)" data-fb="del">${ft('del')}</button></div>${msg}`}
+function fbCard(){if(!FB.F&&fbOn())fbInit();return `<div class="card" data-sk="fbsync">${sh('repeat','#0F766E',ft('title'))}<p class="note" style="margin-top:0">${ft('note')}</p><div class="fbb">${fbBody()}</div></div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-fb]');if(!b)return;const a=b.dataset.fb;e.preventDefault();
+ const em=$('#fb_em'),pw=$('#fb_pw');if(em)FB.em=em.value.trim();if(pw)FB.pw=pw.value;FB.msg='';FB.ok='';
+ if(a==='tin'||a==='tup'){FB.tab=a==='tup'?'up':'in';return fbPaint()}
+ if(a==='eye'){FB.show=!FB.show;return fbPaint()}
+ if(a==='retry'){FB.st='loading';fbPaint();return fbInit()}
+ let F;try{F=await fbLoad()}catch(x){return}const U=F.U;
+ try{
+  if(a==='in'||a==='up'){if(!FB.em||!FB.pw){FB.msg=ft('needBoth');return fbPaint()}b.disabled=true;
+   if(a==='up'){const c=await U.createUserWithEmailAndPassword(F.auth,FB.em,FB.pw);try{await U.sendEmailVerification(c.user)}catch(x){}}
+   else await U.signInWithEmailAndPassword(F.auth,FB.em,FB.pw);FB.pw='';FB.show=false;return}
+  if(a==='forgot'){if(!FB.em){FB.msg=ft('needEm');return fbPaint()}await U.sendPasswordResetEmail(F.auth,FB.em);FB.ok=ft('resetSent');return fbPaint()}
+  if(a==='vsend'){await U.sendEmailVerification(FB.u);FB.ok=ft('verSent');return fbPaint()}
+  if(a==='vdone'){await U.reload(FB.u);const u=F.auth.currentUser;if(u&&u.emailVerified){try{await u.getIdToken(true)}catch(x){}fbUser(u);return render()}FB.msg=ft('verNot');return fbPaint()}
+  if(a==='now'){FB.force=true;FB.err='';return fbSync()}
+  if(a==='out'){if(!FB.u||!FB.u.emailVerified)return fbSignOut(false);
+   openSheet(ft('outT'),`<p class="note" style="margin-top:0">${ft('outN')}</p><div class="btns" style="flex-direction:column"><button class="btn acc" data-fb="outk">${ft('outKeep')}</button><button class="btn ghost" style="color:var(--acc2)" data-fb="outw">${ft('outWipe')}</button></div>`);return}
+  if(a==='outk'||a==='outw'){closeSheet();await fbSignOut(a==='outw');toast(ft('outDone'));return}
+  if(a==='pre'){ask(ft('restoreQ'),()=>{let p=null;try{p=JSON.parse(localStorage.getItem('mm_fb_pre')||'null')}catch(x){}if(!p)return;
+    const B=fbBase();fbApply({meta:p.meta,tx:p.tx});if(B){const sy=S.meta._sy=S.meta._sy||{mt:{},del:{}};const D=curData();syStamp(['meta'],D.meta,B.D.meta,sy,Date.now()+1);syStamp(['tx'],D.tx,B.D.tx,sy,Date.now()+1);try{localStorage.setItem('mm_data',JSON.stringify(S))}catch(x){}}
+    try{localStorage.removeItem('mm_fb_pre')}catch(x){}render();toast(ft('restored'));fbSoon(100)});return}
+  if(a==='del'){openSheet(ft('delT'),`<p class="note" style="margin-top:0">${ft('delN')}</p><label class="f" for="fb_dpw">${ft('pw')}</label><input class="in" id="fb_dpw" type="password" dir="ltr" autocomplete="current-password"><p class="note" id="fb_dmsg" style="color:var(--acc2)"></p><div class="btns"><button class="btn acc" style="background:var(--acc2)" data-fb="delgo">${ft('delGo')}</button><button class="btn ghost" data-close>${t('cancel')}</button></div>`);return}
+  if(a==='delgo'){const p=($('#fb_dpw')||{}).value||'';b.disabled=true;try{await fbDeleteAccount(p);closeSheet()}catch(x){const m=$('#fb_dmsg');if(m)m.textContent=fbAuthMsg(x);b.disabled=false}return}
+ }catch(x){FB.msg=fbAuthMsg(x);b.disabled=false;fbPaint()}});
+window.addEventListener('online',()=>fbSoon(500));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')fbSoon(500)});
+function fbBoot(){if(fbOn()||window.__FB_MOCK&&window.__FB_AUTO)fbInit()}
+window.__mmFB=FB;window.__mmT={pend:()=>fbPendN(),cache:()=>cacheLocal(),sync:()=>fbSync(),base:()=>fbBase(),keys:fbKeys,canon};
 window.onAndroid=function(k,v){
  if(k&&(k==='upd'||k.indexOf('upd')===0||k==='openupd')){updAndroid(k,v);return}
  if(k==='voice'){if(v)voiceParse(v);else toast(t('voiceErr'))}
@@ -2309,6 +2327,7 @@ async function yClose(y){if(ARV)return {err:'arv'};if(yrs()[y])return {err:'done
  const after=yFp(),bad=yFpDiff(before,after);
  if(bad.length){S={meta:fixMeta(prev.meta),months:prev.months};return {err:'check',bad}}
  const B0=syncBase();if(B0&&Array.isArray(B0.tx)){B0.tx=B0.tx.filter(x=>!ids.has(String(x.id)));setBase(B0)}
+ lss('mm_arcat_'+y,String(S.meta.years[y].at));try{const FB0=fbBase();if(FB0&&FB0.D&&Array.isArray(FB0.D.tx)){FB0.D.tx=FB0.D.tx.filter(x=>!ids.has(String(x.id)));fbSetBase(FB0.rev,FB0.D)}}catch(e){}
  saveMeta();for(const k of Object.keys(S.months).filter(k=>yOf(k)===y))saveMonth(k);
  arcFileSave(false);return {ok:true,n:pl.arch.length,keep:pl.keep.length,checks:Object.keys(before)}}
 async function yReopen(y){if(ARV)return {err:'arv'};const Y=yrs()[y];if(!Y)return {err:'open'};
@@ -2466,9 +2485,7 @@ function vSettings0(){const b=balances(),HL=homeLayout();const isA=!!window.Andr
  <div class="btns"><button class="btn" data-act="import">${t('importX')}</button><button class="btn ghost" data-act="export">${t('exportF')}</button></div>
  <div id="exbox"></div>
  <div class="btns" style="margin-top:14px"><button class="btn ghost sm" style="color:var(--acc2)" data-act="wipe">${t('wipe')}</button></div></div>
- <div class="card" data-sk="fbsync">${sh('inbox','#0F766E',t('fbsync'))}<p class="note" style="margin-top:0">${t('fbsyncNote')}</p>
- <p class="note" id="fbSyncStateCard">${t('fbsyncState')}</p>
- <div class="btns"><button class="btn acc" id="fbSyncOpenBtn">${t('fbsyncOpen')}</button></div></div>`}
+ ${fbCard()}`}
 
 const MICO={savpage:['piggy','#0D8A68'],mstart:['spark','#6254E8'],sms:['inbox','#C2410C'],crules:['list','#6D28D9'],upc:['cal','#0F766E'],worth:['piggy','#047857'],card:['card','#4338CA'],gam:['users','#0F766E'],loans:['hand','#B45309'],goals:['target','#BE123C'],gold:['gold','#B45309'],recur:['receipt','#1D4ED8'],subs:['repeat','#C2410C'],cats:['tag','#475569'],reports:['chart','#4338CA'],years:['cal','#6D28D9'],settings:['gear','#475569']};
 function vMore(){if(sub==='review')return vReview();const PH=!!hasPh();if(PH&&sub==='sms')sub='crules';const m=[['mstart','mstartSub'],['savpage','savingsSub'],['worth','worthSub'],['card','cardSub'],['gam','gamSub'],['loans','loansSub'],['gold','goldSub'],['goals','goalsSub'],['upc','upcSub'],['recur','recurSub'],['subs','subsSub'],['cats','catsSub'],['crules',PH?'phSub':'crulesSub'],...(PH?[]:[['sms','smsSub']]),['reports','reportsSub'],['years','yearsSub'],['settings','settingsSub']];
