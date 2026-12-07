@@ -46,7 +46,7 @@ import java.util.Locale;
  * saving files, and backup/restore to a file the user picks in Google Drive.
  */
 public class MainActivity extends Activity {
-    private static final int PICK_FILE = 1, VOICE = 2, CREATE_BACKUP = 3, OPEN_BACKUP = 4, REQ_SMS = 10, AUTH = 21;
+    private static final int PICK_FILE = 1, VOICE = 2, CREATE_BACKUP = 3, OPEN_BACKUP = 4, CREATE_ARCH = 5, OPEN_ARCH = 6, REQ_SMS = 10, AUTH = 21;
     private boolean wantAdd = false, wantReview = false;
     private String wantSms = null;
     private WebView printView;
@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private String pendingBackup;
+    private String pendingArch;
     private Uri lastOpened;
     private SharedPreferences prefs;
 
@@ -268,6 +269,25 @@ public class MainActivity extends Activity {
             }).start();
             return;
         }
+        if (requestCode == CREATE_ARCH || requestCode == OPEN_ARCH) {
+            String d = pendingArch;
+            pendingArch = null;
+            if (uri == null) return;
+            final boolean create = requestCode == CREATE_ARCH;
+            new Thread(() -> {
+                try {
+                    if (create) writeTo(uri, d == null ? "" : d);
+                    int f = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+                    try { getContentResolver().takePersistableUriPermission(uri, f); } catch (Exception ignored) { }
+                    prefs.edit().putString("arch", uri.toString()).putString("archName", nameOf(uri)).remove("archErr").apply();
+                    if (create) toPage("archlinked", nameOf(uri));
+                    else toPage("archread", readFrom(uri));
+                } catch (Exception e) {
+                    toPage("archerr", e.getMessage());
+                }
+            }).start();
+            return;
+        }
         if (requestCode == OPEN_BACKUP) {
             if (uri == null) return;
             lastOpened = uri;
@@ -340,6 +360,66 @@ public class MainActivity extends Activity {
                 try { startActivityForResult(i, CREATE_BACKUP); }
                 catch (Exception e) { toPage("err", e.getMessage()); }
             });
+        }
+
+        /** Year archive: pick where to save the archive file (Google Drive); it is then kept up to date. */
+        @JavascriptInterface
+        public void archLink(String name, String data) {
+            pendingArch = data;
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/json");
+                i.putExtra(Intent.EXTRA_TITLE, name);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try { startActivityForResult(i, CREATE_ARCH); }
+                catch (Exception e) { toPage("archerr", e.getMessage()); }
+            });
+        }
+
+        /** Year archive: pick an existing archive file (from Google Drive); it becomes the linked file. */
+        @JavascriptInterface
+        public void archOpen() {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try { startActivityForResult(i, OPEN_ARCH); }
+                catch (Exception e) { toPage("archerr", e.getMessage()); }
+            });
+        }
+
+        @JavascriptInterface
+        public void archWrite(String data) {
+            String t = prefs.getString("arch", null);
+            if (t == null) return;
+            new Thread(() -> {
+                try { writeTo(Uri.parse(t), data); prefs.edit().remove("archErr").apply(); }
+                catch (Exception e) { prefs.edit().putString("archErr", String.valueOf(e.getMessage())).apply(); toPage("archerr", e.getMessage()); }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void archRead() {
+            String t = prefs.getString("arch", null);
+            if (t == null) { toPage("archerr", "none"); return; }
+            new Thread(() -> {
+                try { toPage("archread", readFrom(Uri.parse(t))); }
+                catch (Exception e) { toPage("archerr", e.getMessage()); }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public String archInfo() {
+            try {
+                JSONObject o = new JSONObject();
+                if (prefs.getString("arch", null) != null) o.put("name", prefs.getString("archName", ""));
+                o.put("err", prefs.getString("archErr", ""));
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
         }
 
         /** Lets the user pick a backup file (from Google Drive) to restore. */
