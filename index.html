@@ -968,10 +968,10 @@ function dueLeft(k){const out=[];
  for(const r of S.meta.recurring||[])if(r.t==='exp'&&!r.sub&&!r.off&&(!r.next||r.next<=k)&&!(S.meta.groups||[]).some(g=>g.id===r.cat&&gBud(g,k)>0))out.push({n:r.det||cn(r.cat),a:+r.a||0});
  for(const l of (S.meta.loans||[]))if(l.dir==='owe'&&l.due&&mkey(l.due)<=k)out.push({n:t('msObLoan').replace('{a}',l.who||''),a:+l.a||0});
  return out.filter(x=>x.a>0)}
-function budStat(k){if(k!==mkey(today()))return null;const gs=grpSpend(k),BG=(S.meta.groups||[]).filter(g=>gBud(g,k)>0),tb=BG.reduce((a,g)=>a+gBud(g,k),0),need=tb-BG.reduce((a,g)=>a+(gs[g.id]||0),0);if(!(need>0))return null;
+function budStat(k){if(k!==mkey(today()))return null;const gs=grpSpend(k),BG=(S.meta.groups||[]).filter(g=>gBud(g,k)>0),tb=BG.reduce((a,g)=>a+gBud(g,k),0),need=tb-Object.values(gs).reduce((a,v)=>a+v,0);if(!(need>0))return null;
  const bal=totals().liquid,DL=dueLeft(k),dl=DL.reduce((a,x)=>a+x.a,0),avail=bal-dl;return {ok:avail>=need,bal,dl,DL,avail,need,short:need-Math.max(0,avail),extra:avail-need}}
 const okTxt=G=>t(G.dl>0?'gapOk':'gapOk0').replace('{b}',fmt(G.bal)).replace('{d}',fmt(G.dl)).replace('{a}',fmt(G.avail)).replace('{n}',fmt(G.need)).replace('{x}',fmt(G.extra));
-function budGap(k){if(k!==mkey(today()))return null;const gs=grpSpend(k),BG=(S.meta.groups||[]).filter(g=>gBud(g,k)>0),tb=BG.reduce((a,g)=>a+gBud(g,k),0),need=tb-BG.reduce((a,g)=>a+(gs[g.id]||0),0);if(!(need>0))return null;
+function budGap(k){if(k!==mkey(today()))return null;const gs=grpSpend(k),BG=(S.meta.groups||[]).filter(g=>gBud(g,k)>0),tb=BG.reduce((a,g)=>a+gBud(g,k),0),need=tb-Object.values(gs).reduce((a,v)=>a+v,0);if(!(need>0))return null;
  const bal=totals().liquid,DL=dueLeft(k),dl=DL.reduce((a,x)=>a+x.a,0),avail=bal-dl;return avail<need?{bal,dl,DL,avail,need,short:need-Math.max(0,avail)}:null}
 const gapTxt=G=>t(G.dl>0?'gapW':'gapW0').replace('{b}',fmt(G.bal)).replace('{d}',fmt(G.dl)).replace('{a}',fmt(Math.max(0,G.avail))).replace('{n}',fmt(G.need)).replace('{s}',fmt(G.short));
 function realBal(){const T0=totals();let buy=0,ins=0;for(const c of credits()){const ci=cardInfo(c);buy+=ci.debt;ins+=ci.est?ci.B.next.inst:ci.B.instUn}
@@ -2840,7 +2840,7 @@ function vHome(){const k=homeM||latestMonth(),cur=mkey(today()),T0=totals(),sp=m
    ${M.paid||M.dup.length?mrow(sq('card','#7565EA'),t('salPaid'),sb(M.payD?t('paidOnD').replace('{d}',esc(dlabel(M.payD))):'',`${t('salBuy')} <span class="num">${fmt(M.buy)}</span> + ${t('salIns')} <span class="num">${fmt(M.ins)}</span>${M.dup.length?' · <b class="over-t">'+t('salDupS')+'</b>':''}`),money(-M.paid),'#5B4BD6',`data-salbill="${k}"`):''}
    ${M.due?`<div class="mr msub"><span class="d"><b>${t('salLeftNow')}</b></span><b class="num mv">${money(M.left)}</b></div>${mrow(sq('card','#E45145'),t('salDue').replace('{d}',esc(dlabel(M.dueD))),ns(t('salDueS')),money(-M.due),'#E45145')}`:''}
    ${mrow(sq('calc','#159B67'),M.due?t('salLeftAfter'):t('salLeft'),M.left-M.due>0?ns(`${M.saved?Object.entries(M.svBy).map(([g,v])=>(g==='gam'?t('gam1'):an(g))+' <span class="num">'+fmt(v)+'</span>').join(' + ')+' + ':''}<span class="num">${fmt(M.left-M.due-M.saved)}</span> ${t('inAccS')}`):'',money(M.left-M.due),M.left-M.due<0?'#E45145':'')}</div>`},
-  spend:()=>{const M=MM,tot=M.cash+M.cardBuy,gs=grpSpend(k),used=(S.meta.groups||[]).filter(g=>gBud(g,k)>0).reduce((a,g)=>a+(gs[g.id]||0),0),lf=tb-used,pu=tb?used/tb:0,G=budGap(k);if(!tot&&!tb)return '';
+  spend:()=>{const M=MM,tot=M.cash+M.cardBuy,gs=grpSpend(k),used=tot,lf=tb-used,pu=tb?used/tb:0,G=budGap(k);if(!tot&&!tb)return '';
    return `<div class="card mcd">${hd('layers',t('spendT'),tb?`<span class="mmute">${t('budget')}: <span class="num">${fmt(tb)}</span></span>`:'')}
    <div class="mtl ${tb?'':'one'}"><button class="mt" data-tab="budget"><span>${t('spentW')}</span><b class="num" style="color:#E45145">${fmt(tot)}</b><small>${t('accS')} <span class="num">${fmt(M.cash)}</span> + ${t('crS')} <span class="num">${fmt(M.cardBuy)}</span></small></button>
    ${tb?`<button class="mt" data-tab="budget"><span>${t('leftBudL')}</span><b class="num ${lf<0?'over-t':''}">${fmt(lf)}</b><span class="mgb"><i class="${pu>=1?'over':''}" style="width:${Math.min(100,pu*100)}%"></i></span></button>`:''}</div>
