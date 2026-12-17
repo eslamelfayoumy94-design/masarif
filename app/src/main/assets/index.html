@@ -747,6 +747,13 @@ html[data-ui=navy] nav.tabs .fab{background:#1B2A63!important;box-shadow:0 10px 
 .hmore .card.fold{box-shadow:none;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;padding-inline:0}.hlay{display:block;margin:4px auto 18px;background:none;border:0;color:var(--mute);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 .hmore .fold .card{box-shadow:none;border:0;padding:0;margin:0;background:none}.salc .mh,.salc .swr,.salc .swl{display:flex}
 .swr>span{flex:1;min-width:0;line-height:1.5}.swr>b.num{flex:none}
+.nhero{background:var(--nv,#1E2A5E);color:#fff;border-radius:22px;padding:18px 18px 16px;margin-bottom:14px}
+.nht{display:flex;justify-content:space-between;align-items:center;gap:8px}.nhl{background:none;border:0;padding:0;color:rgba(255,255,255,.85);font:inherit;font-size:15px;cursor:pointer}
+.nhm{display:flex;align-items:center;gap:2px;color:rgba(255,255,255,.85);font-size:15px}.nhm button{background:none;border:0;color:rgba(255,255,255,.6);font-size:18px;line-height:1;padding:2px 6px;cursor:pointer}
+.nhv{display:block;width:100%;background:none;border:0;padding:0;margin:10px 0 16px;color:#fff;font:inherit;font-size:38px;font-weight:700;text-align:start;letter-spacing:.5px;cursor:pointer}
+.nhs{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px}.nhs>*{background:rgba(255,255,255,.12);border:0;border-radius:14px;padding:10px 12px;color:#fff;font:inherit;text-align:start;display:flex;flex-direction:column;gap:4px}.nhs>button{cursor:pointer}.nhs span{font-size:13px;color:rgba(255,255,255,.8)}.nhs b{font-size:17px}
+html[dir=rtl] .nhv,html[dir=rtl] .nhs>*{text-align:right}html[dir=ltr] .nhv{text-align:left}.nhs b{direction:ltr;unicode-bidi:isolate}html[dir=rtl] .nhs b{text-align:right}
+.nhs>*{align-items:flex-start}.nhs b{align-self:flex-start}
 </style>
 </head>
 <body>
@@ -2953,9 +2960,9 @@ function vHome(){const k=homeM||latestMonth(),cur=mkey(today()),T0=totals(),sp=m
  const showBk=(GENERIC||window.Android)&&mode!=='cloud'&&ready&&!empty&&Date.now()-lastBk()>7*864e5;
  const cd=credits().reduce((a,c)=>a+cardInfo(c).total,0);
  return `<div class="hn hm">${empty?`<div class="card">${sh('spark','#4338CA',t('welcome'))}<p class="note" style="margin:0 0 10px">${t('welcomeTxt')}</p><button class="btn" data-act="import">${t('importX')}</button></div>`:''}
- <div class="mhero">${WALLET_ART}<div class="mtop"><button class="mwq" data-sub2="worth">${svgI('info',15)} ${t('net')}</button><div class="mmon"><button data-hm="1" aria-label="next">${L==='ar'?'‹':'›'}</button><span>${svgI('cal',15)} ${mlabel(k)}</span><button data-hm="-1" aria-label="previous">${L==='ar'?'›':'‹'}</button></div></div>
- <button class="mnet" data-sub2="worth"><b>${money(T0.net)}</b><small>${t('curS')}</small></button>
- <div class="mhs"><div><span><small class="hl">${svgI('coins',14)} ${t('availSpend')}</small><b>${money(T0.liquid)}</b></span></div><button data-realb="1"><span><small class="hl">${svgI('bank',14)} ${t('realT')}</small><b>${money(realBal().v)}</b></span></button>${cd?`<button data-sub2="card"><span><small class="hl">${svgI('card',14)} ${t('cardDebtS')}</small><b>${money(cd)}</b></span></button>`:''}</div></div>
+ <div class="nhero"><div class="nht"><button class="nhl" data-sub2="worth">${t('net')}</button><span class="nhm"><button data-hm="1" aria-label="next">${L==='ar'?'‹':'›'}</button><span>${mlabel(k)}</span><button data-hm="-1" aria-label="previous">${L==='ar'?'›':'‹'}</button></span></div>
+ <button class="nhv num" data-sub2="worth">${money(T0.net)}</button>
+ <div class="nhs"><div><span>${t('availSpend')}</span><b class="num">${money(T0.liquid)}</b></div>${cd?`<button data-sub2="card"><span>${t('cardDebtS')}</span><b class="num">${money(cd)}</b></button>`:''}</div></div>
  ${showBk?`<button class="nbk" data-sub2="settings">${svgI('info',15)}<span>${t('bkLine1')} — <u>${t('bkLine2')}</u></span></button>`:''}
  ${HL.filter(x=>x.on).map(x=>S2[x.id]?S2[x.id]():'').join('')}<button class="hlay" data-act="hlay">${svgI('gear',15)} ${t('hLay')}</button></div>`}
 
