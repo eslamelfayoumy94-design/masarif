@@ -1025,11 +1025,11 @@ function sbCard(k,yr){const sp=grpSpend(k,yr),L0=Object.entries(sp).filter(([,v]
  <div class="mdo sbdo"><svg viewBox="0 0 100 100"><g transform="rotate(-90 50 50)">${arcs}</g></svg><span><b class="num">${H(tot)}</b><small>${t('spentW')}</small></span></div></div>`:''}
  ${tb||outB?`<p class="sbs">${tb?`<span>${t('budget')} <b class="num">${H(tb)}</b></span>`:''}${outB?`<span>${t('sbOut')} <b class="num">${H(outB)}</b></span>`:''}${OV.length?`<span class="over-t">${t('sbOvN').replace('{n}',OV.length)} <b class="num">+${H(ovS)}</b></span>`:''}</p>`:''}
  <div class="sbrs">${rows.slice(0,5).map(row).join('')}${rows.length>5?`<details class="sbm"><summary>${t('sbAll').replace('{n}',rows.length)}</summary>${rows.slice(5).map(row).join('')}</details>`:''}</div></div>`}
-function accCard(T0){const ids=VIS(),G={bank:[],cash:[],sav:[],cr:[]},kind=ty=>ty==='bank'?'bank':ty==='cash'||ty==='wallet'?'cash':ty==='savings'||ty==='gold'?'sav':ty==='credit'?'cr':null,r0=v=>Math.round(v);
+function accCard(T0){const ids=VIS(),G={bank:[],cash:[],sav:[],cr:[]},kind=ty=>ty==='bank'?'bank':ty==='savings'||ty==='gold'?'sav':ty==='credit'?'cr':ty==='gam3ya'?null:'cash',r0=v=>Math.round(v);
  for(const id of ids){const o=accOf(id);if(!o)continue;const k=kind(atype(o));if(!k)continue;if(k==='cr'){const ci=cardInfo(o),B=ci.B,nx=B.next,nxT=Math.max(0,nx.purch)+nx.inst,dueA=ci.est?0:B.remaining,bill=ci.est?nxT:dueA,dd=ci.est?nx.due:B.due;G.cr.push({id,o,ci,v:bill,dd,paid:!ci.est&&dueA<1})}else G[k].push({id,o,v:T0.b[id]||0})}
  if(!Object.values(G).some(L=>L.length))return '';
  const sum=L=>L.reduce((a,x)=>a+x.v,0),liq=sum(G.bank)+sum(G.cash),sav=sum(G.sav),debt=sum(G.cr),nd=G.cr.filter(c=>c.v>0).map(c=>c.dd).sort()[0];
- const zero=[...G.bank,...G.cash,...G.sav].filter(x=>Math.abs(x.v)<0.5);for(const k of ['bank','cash','sav'])G[k]=G[k].filter(x=>Math.abs(x.v)>=0.5).sort((p,q)=>q.v-p.v);
+ const zero=[];for(const k of ['bank','cash','sav'])G[k]=G[k].sort((p,q)=>q.v-p.v);
  const H=v=>HIDE?'•••':fmt(r0(v)),D=[['bank','bank',t('acgBank')],['cash','cash',t('acgCash')],['sav','piggy',t('acgSav')],['cr','card',t('acgCr')]].filter(([k])=>G[k].length);
  const tile=([k,ic,l])=>{const tot=k==='cr'?debt:sum(G[k]),o=accOpen===k,share=(k==='bank'||k==='cash')&&liq>0?Math.max(0,Math.min(1,tot/liq)):null;
   return `<button class="acgt ${o?'on':''}" data-agrp="${k}" aria-expanded="${o}"><span class="acgh"><span>${svgI(ic,15)} ${l}</span><span>${G[k].length} ${o?'▴':'▾'}</span></span><b class="num">${H(tot)}</b>${share!=null?`<span class="acgb"><i style="width:${share*100}%"></i></span>`:''}${k==='cr'&&nd?`<small>${t('acgBill')} · ${esc(dlabel(nd))}</small>`:''}</button>`};
