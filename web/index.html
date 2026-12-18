@@ -1698,7 +1698,9 @@ function mgMiss(path,v,bv,side,C){/* v exists only on one side */const delOther=
  if(delOther&&bv!==undefined&&!same(v,bv))return side==='l'?cf(path,v,SDEL,C):cf(path,SDEL,v,C);
  return v}
 function mgArr(path,L,R,B,C){const m=a=>{const o=new Map();(a||[]).forEach(x=>o.set(String(x.id),x));return o};const l=m(L),r=m(R),b=B?m(B):null,ids=[],seen=new Set(),out=[];
- for(const x of [...(R||[]),...(L||[])]){const id=String(x.id);if(!seen.has(id)){seen.add(id);ids.push(id)}}
+ // keep a re-ordering made on this device (home cards, groups, accounts): if only the local order moved since the base, the local order wins
+ const ord=a=>(a||[]).map(x=>String(x&&x.id)).join('|'),bO=B?ord(B):null,useL=bO!=null&&ord(L)!==bO&&ord(R)===bO;
+ for(const x of useL?[...(L||[]),...(R||[])]:[...(R||[]),...(L||[])]){const id=String(x.id);if(!seen.has(id)){seen.add(id);ids.push(id)}}
  for(const id of ids){const lv=l.get(id),rv=r.get(id),bv=b?b.get(id):undefined,q=path.concat(id);
   if(lv!==undefined&&rv!==undefined)out.push(mgVal(q,lv,rv,bv,C));
   else{const v=mgMiss(q,lv!==undefined?lv:rv,bv,lv!==undefined?'l':'r',C);if(v!==SDEL)out.push(v)}}
