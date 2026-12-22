@@ -2366,7 +2366,7 @@ function instDel(i){if(i.paid>0){ask(t('instArcQ'),()=>{i.arch=1;saveMeta();rend
 function loanTxPut(id,acc,to,a,d,det){const x={id,t:'trf',a:+a,acc,to,d,det,note:det};const mk=mkey(d);(S.months[mk]=S.months[mk]||[]).push(x);saveMonth(mk);return x}
 function loanTxFind(id){for(const mk in S.months){const X=S.months[mk]||[];const i=X.findIndex(x=>x.id===id);if(i>=0)return {mk,X,i}}return null}
 function loanForm(l){const isNew=!l;l=l||{id:uid(),dir:'lent',who:'',a:'',note:'',due:''};const st={dir:l.dir};
- const accs=S.meta.accounts.filter(a=>!a.hidden&&!['credit','gam3ya','gold','loan'].includes(atype(a)));
+ const accs=S.meta.accounts.filter(a=>!a.hidden&&!['gam3ya','gold','loan'].includes(atype(a)));
  const sav=accs.filter(a=>atype(a)==='savings').concat(accs.filter(a=>atype(a)!=='savings'));
  const ft=l.tx?loanTxFind(l.tx):null,fromV=ft?(l.dir==='lent'?ft.X[ft.i].acc:ft.X[ft.i].to):'';
  openSheet(isNew?t('addLoan'):t('editLoan'),`${isNew?`<label class="f">${t('dir')}</label><div class="seg"><button data-ld="lent" class="${st.dir==='lent'?'on':''}">${t('lent')}</button><button data-ld="owe" class="${st.dir==='owe'?'on':''}">${t('owe')}</button></div>`:''}
@@ -2386,7 +2386,7 @@ function loanForm(l){const isNew=!l;l=l||{id:uid(),dir:'lent',who:'',a:'',note:'
   if(fr){loanAcc();const acc=st.dir==='lent'?fr:'loan',to=st.dir==='lent'?'loan':fr;if(cur){Object.assign(cur.X[cur.i],{acc,to,a});saveMonth(cur.mk)}else{const x=loanTxPut('lx_'+l.id,acc,to,a,today(),t('loanTx')+' · '+who);l.tx=x.id}}
   else if(cur){cur.X.splice(cur.i,1);saveMonth(cur.mk);delete l.tx}
   S.meta.loans=S.meta.loans||[];if(isNew)S.meta.loans.push(l);closeSheet();saveMeta();render();offerUndo(pr,t('saved'))}}
-function settleForm(l){const lent=l.dir==='lent',accs=S.meta.accounts.filter(a=>!a.hidden&&!['gam3ya','gold','loan','out'].concat(lent?['credit']:[]).includes(atype(a)));
+function settleForm(l){const lent=l.dir==='lent',accs=S.meta.accounts.filter(a=>!a.hidden&&!['gam3ya','gold','loan','out'].includes(atype(a)));
  openSheet(t('settleT')+' · '+esc(l.who),`<label class="f" for="st_a">${t('settleAmt')}</label><input class="in num" inputmode="decimal" id="st_a" value="${esc(l.a)}">
  <label class="f" for="st_f">${t(lent?'settleToL':'settleFromL')}</label><select class="in" id="st_f"><option value="">${t('settleNoAcc')}</option>${accs.map(a=>`<option value="${a.id}" ${l.in===a.id?'selected':''}>${an(a.id)}${atype(a)==='credit'?' · '+t('tcredit'):''}</option>`).join('')}</select><p class="note">${t(lent?'loanFromN':'settleCrN')}</p>
  <div class="btns"><button class="btn acc" id="st_go">${t('settle')}</button></div>`);
