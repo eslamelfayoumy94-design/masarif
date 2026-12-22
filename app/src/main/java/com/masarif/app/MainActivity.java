@@ -402,6 +402,31 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Reads a gold price page from goldbullioneg.com only; the text comes back as onAndroid("goldpage"). */
+        @JavascriptInterface
+        public void fetchGold(String url) {
+            new Thread(() -> {
+                java.net.HttpURLConnection c = null;
+                try {
+                    java.net.URL u = new java.net.URL(url);
+                    if (!"https".equals(u.getProtocol()) || !"goldbullioneg.com".equals(u.getHost())) { toPage("goldpageerr", "host"); return; }
+                    c = (java.net.HttpURLConnection) u.openConnection();
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(20000);
+                    c.setInstanceFollowRedirects(true);
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) Masarif");
+                    if (c.getResponseCode() != 200) { toPage("goldpageerr", "http " + c.getResponseCode()); return; }
+                    InputStream in = c.getInputStream();
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192]; int n; int tot = 0;
+                    while ((n = in.read(buf)) > 0 && tot < 3_000_000) { bo.write(buf, 0, n); tot += n; }
+                    in.close();
+                    toPage("goldpage", new String(bo.toByteArray(), StandardCharsets.UTF_8));
+                } catch (Exception e) { toPage("goldpageerr", String.valueOf(e.getMessage())); }
+                finally { if (c != null) c.disconnect(); }
+            }).start();
+        }
+
         @JavascriptInterface
         public void archRead() {
             String t = prefs.getString("arch", null);

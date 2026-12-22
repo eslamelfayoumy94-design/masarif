@@ -45,6 +45,24 @@ fn drive_dir() -> PathBuf {
     home.join("Documents")
 }
 
+/// Reads a gold price page; only goldbullioneg.com is allowed.
+#[tauri::command]
+async fn fetch_gold(url: String) -> Result<String, String> {
+    if !url.starts_with("https://goldbullioneg.com/") {
+        return Err("host".into());
+    }
+    let c = reqwest::Client::builder()
+        .user_agent("Mozilla/5.0 (Windows NT 10.0) Masarif")
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let r = c.get(&url).send().await.map_err(|e| e.to_string())?;
+    if !r.status().is_success() {
+        return Err(format!("http {}", r.status()));
+    }
+    r.text().await.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn read_text(path: String) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|e| e.to_string())
@@ -182,6 +200,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(PendingUpdate(std::sync::Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
+            fetch_gold,
             read_text,
             write_text,
             pick_save,
