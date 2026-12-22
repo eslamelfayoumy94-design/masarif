@@ -3210,6 +3210,8 @@ function wkText(){const w=wCfg(),td=today();let fire=td;while(new Date(fire+'T12
  let x=t('wkSpent').replace('{a}',fmt(tot));if(top)x+=' '+t('wkTop').replace('{l}',top);if(bud>0)x+=' '+(bud-spent>=0?t('wkLeft').replace('{a}',fmt(bud-spent)):t('wkOver').replace('{a}',fmt(spent-bud)));return x}
 let WKSIG='';
 function syncWeekly(){if(!window.Android||!window.Android.setWeekly)return;try{const w=wCfg(),[h,m]=w.at.split(':').map(Number);const sig=JSON.stringify({on:S.meta.weekly!==false,dow:w.dow,h,m,title:t('wkNotifT2'),text:wkText()});if(sig===WKSIG)return;WKSIG=sig;window.Android.setWeekly(sig)}catch(e){}}
+Object.assign(T.ar,{renew:'المصاريف الموزّعة',renewSub:'تجديدات وأقساط كبيرة: تتدفع مرة وتتوزع على الشهور',rnAdd:'إضافة مصروف موزّع',rnEdit:'تعديل المصروف الموزّع',rnName:'الاسم',rnNamePh:'مثلاً: رخصة العربية، قسط المدرسة',rnDate:'معاد الدفع الجاي',rnEvery:'بيتكرر',rnE12:'كل سنة',rnE6:'كل 6 شهور',rnE3:'كل 3 شهور',rnE0:'مرة واحدة',rnSpN:'لما تسجّل الدفع، المبلغ كله هيتخصم من الحساب اللي اخترته يوم الدفع، وفي الميزانية والتقارير هيتوزع على الشهور دي بنفس خيار «توزيع على فترة».',rnDelQ:'تمسحه من القائمة؟ المعاملات اللي اتسجلت هتفضل زي ما هي.',rnPerM:'عليك في المتوسط كل شهر',rnNow:'تحوّش الشهر ده',rnInBud:'موزّع على ميزانية الشهر ده',rnIntro:'هنا الحاجات اللي بتدفعها مبلغ كبير مرة واحدة، زي رخصة العربية والتأمين والنادي وأقساط المدرسة، كل سنة أو كل 6 أو 3 شهور أو مرة واحدة. المبلغ بيتخصم كامل من فلوس الشهر اللي دفعت فيه، وفي الميزانية والتقارير بيتوزع على الشهور اللي بعده. وهننبهك قبل المعاد بشهر.',rnHow:'لما تدفع اضغط «سجّل الدفع»، وهيتسجل مصروف بالتوزيع اللي اخترته، والمعاد الجاي يتحسب لوحده حسب التكرار.',rnNotifT:'دفعة كبيرة جاية',rnNotif:'{x} معاده {d} بـ {a}',rnNotif0:'النهارده معاد دفع {x} ({a})',rnDoneH:'اتدفعت مرة واحدة',rnSpNum:'أو اكتب عدد الشهور',rnFrom:'تتدفع من حساب',rnPaidOn:'اتدفعت {d} بـ {a}',rnSpLeft:'لسه {n} شهور في الميزانية بـ {a} في الشهر',rnSpDone:'خلص توزيعها'});
+Object.assign(T.en,{renew:'Spread expenses',renewSub:'Renewals and big payments: paid once, spread over months',rnAdd:'Add spread expense',rnEdit:'Edit spread expense',rnName:'Name',rnNamePh:'e.g. Car licence, school fees',rnDate:'Next payment date',rnEvery:'Repeats',rnE12:'Every year',rnE6:'Every 6 months',rnE3:'Every 3 months',rnE0:'Once',rnSpN:'When you record the payment, the full amount leaves the account on the payment date, and in the budget and reports it is spread over these months with the same "Spread over months" option.',rnDelQ:'Remove it from the list? Recorded payments stay as they are.',rnPerM:'Average per month',rnNow:'Set aside this month',rnInBud:'Spread into this month\'s budget',rnIntro:'Things you pay as one big amount, like the car licence, insurance, club or school fees, every year, every 6 or 3 months, or once. The full amount comes out of the month you pay it, and in the budget and reports it is spread over the following months. You get a reminder a month before.',rnHow:'When you pay, tap "Record payment": an expense is recorded with your chosen spread and the next date is set from the repeat period.',rnNotifT:'Big payment coming',rnNotif:'{x} is due on {d}: {a}',rnNotif0:'{x} is due today ({a})',rnDoneH:'Paid once',rnSpNum:'Or type the number of months',rnFrom:'Paid from account',rnPaidOn:'Paid {d}: {a}',rnSpLeft:'{n} more months in the budget at {a} a month',rnSpDone:'Spread finished'});
 // ---------- yearly renewals (car licence, insurance, club...) ----------
 // S.meta.renew=[{id,name,a,d:'YYYY-MM-DD' next renewal,cat,acc,rem:days before (default 30),sp:{a,b}|null spread of the payment over months (same x.sp as any expense)}]
 const RN_REM=30;
@@ -3217,54 +3219,64 @@ const rnList=()=>S.meta.renew=S.meta.renew||[];
 const rnLeft=r=>diffDays(today(),r.d);
 // months left to save before the renewal month (this month counts), so the amount is ready by then
 function rnSave(r){const n=Math.max(1,monthsBetween(mkey(today()),mkey(r.d)));return {n,m:Math.ceil((+r.a||0)/n)}}
-function rnShift(r){r.d=(()=>{const [y,m,dd]=r.d.split('-').map(Number),k=(y+1)+'-'+String(m).padStart(2,'0');return k+'-'+String(Math.min(dd,dim(k))).padStart(2,'0')})();if(r.sp&&r.sp.a)r.sp={a:shift(r.sp.a,12),b:shift(r.sp.b,12)}}
+const rnEv=r=>r.every===undefined?12:+r.every;
+function rnShift(r){const n=rnEv(r)||12,k=shift(mkey(r.d),n);r.d=k+'-'+String(Math.min(+r.d.slice(8,10),dim(k))).padStart(2,'0');if(r.sp&&r.sp.a)r.sp={a:shift(r.sp.a,n),b:shift(r.sp.b,n)}}
+const rnPer=r=>({12:t('rnE12'),6:t('rnE6'),3:t('rnE3'),0:t('rnE0')})[rnEv(r)]||t('rnE12');
 function rnSpTxt(sp,a){const ms=spMonths(sp),n=ms.length;if(n<2)return t('spMin');const x={a,sp},f=spShare(x,ms[0]),l=spShare(x,ms[n-1]);
  return (a>0?t('spEach').replace('{a}',money(f)).replace('{n}',n).replace('{f}',MLBL(ms[0])).replace('{t}',MLBL(ms[n-1]))+(l!==f?' '+t('spLast').replace('{a}',money(l)):''):t('spNoA').replace('{n}',n))}
 const MLBL=k=>{try{return new Date(k+'-15T12:00:00').toLocaleDateString(L==='ar'?'ar-EG':'en-GB',{month:'short',year:'numeric'})}catch(e){return k}};
 let RN=null;
-function rnForm(r){RN=r?clone(r):{id:uid(),name:'',a:'',d:addDays(today(),30),cat:catOrder('exp')[0],acc:VIS()[0],rem:RN_REM,sp:null};drawRn()}
+function rnForm(r){RN=r?clone(r):{id:uid(),name:'',a:'',d:addDays(today(),30),cat:catOrder('exp')[0],acc:VIS()[0],rem:RN_REM,every:12,sp:null};if(!r){const a=mkey(RN.d);RN.sp={a,b:shift(a,11)}}drawRn()}
 function drawRn(){const r=RN,cats=catOrder('exp');
  openSheet(rnList().some(x=>x.id===r.id)?t('rnEdit'):t('rnAdd'),`
+ <label class="f">${t('rnEvery')}</label><div class="seg">${[12,6,3,0].map(k=>`<button class="${rnEv(r)===k?'on':''}" data-rne="${k}">${({12:t('rnE12'),6:t('rnE6'),3:t('rnE3'),0:t('rnE0')})[k]}</button>`).join('')}</div>
  <label class="f" for="rn_n">${t('rnName')}</label><input class="in" id="rn_n" dir="auto" placeholder="${esc(t('rnNamePh'))}" value="${esc(r.name)}">
  <label class="f" for="rn_a">${t('amount')}</label><input class="in num" id="rn_a" inputmode="decimal" style="direction:ltr" value="${esc(r.a)}">
  <label class="f" for="rn_d">${t('rnDate')}</label><input class="in" id="rn_d" type="date" value="${esc(r.d)}">
  <label class="f" for="rn_r">${t('rnRem')}</label><input class="in num" id="rn_r" inputmode="numeric" style="direction:ltr" value="${esc(r.rem??RN_REM)}"><p class="note" style="margin:4px 0 0">${t('rnRemN')}</p>
  <label class="f" for="rn_c">${t('cat')}</label><select class="in" id="rn_c">${cats.map(c=>`<option value="${esc(c)}" ${c===r.cat?'selected':''}>${esc(cn(c))}</option>`).join('')}</select>
- <label class="f">${t('acc')}</label><div class="chips">${VIS().map(a=>`<button class="chip ${r.acc===a?'on':''}" data-rna="${esc(a)}">${an(a)}</button>`).join('')}</div>
+ <label class="f">${t('rnFrom')}</label><div class="chips">${VIS().map(a=>`<button class="chip ${r.acc===a?'on':''}" data-rna="${esc(a)}">${an(a)}</button>`).join('')}</div>
  <div class="chips" style="margin-top:10px"><button class="chip ${r.sp?'on':''}" id="rn_sp">${r.sp?'✓ ':''}${t('spT')}</button></div>
  ${r.sp?`<div class="spbox"><div class="spg"><div><label class="f" for="rn_spa">${t('spFrom')}</label><input class="in" type="month" id="rn_spa" value="${esc(r.sp.a)}"></div><div><label class="f" for="rn_spb">${t('spTo')}</label><input class="in" type="month" id="rn_spb" value="${esc(r.sp.b)}"></div></div>
-  <div class="chips" style="margin:6px 0 0">${[['12','sp12'],['6','sp6'],['3','sp3'],['b','rnSpBefore']].map(([v,l])=>`<button class="chip" data-rnq="${v}">${t(l)}</button>`).join('')}</div>
+  <label class="f" for="rn_spn">${t('rnSpNum')}</label><input class="in num" id="rn_spn" inputmode="numeric" style="direction:ltr;max-width:140px" value="${spMonths(r.sp).length||''}">
+  <div class="chips" style="margin:6px 0 0">${[['12','sp12'],['6','sp6'],['3','sp3']].map(([v,l])=>`<button class="chip" data-rnq="${v}">${t(l)}</button>`).join('')}</div>
   <p class="note">${rnSpTxt(r.sp,N(r.a)||0)}</p><p class="note" style="margin:0">${t('rnSpN')}</p></div>`:''}
  <div class="btns"><button class="btn acc" id="rn_go">${t('save')}</button>${rnList().some(x=>x.id===r.id)?`<button class="btn ghost" style="width:auto" id="rn_del">${t('del')}</button>`:''}</div>`);
  const rd=()=>{r.name=$('#rn_n').value.trim();r.a=$('#rn_a').value.trim();r.d=$('#rn_d').value||r.d;const rv=parseInt($('#rn_r').value);r.rem=isNaN(rv)?RN_REM:Math.max(0,Math.min(120,rv));r.cat=$('#rn_c').value;if(r.sp&&$('#rn_spa'))r.sp={a:$('#rn_spa').value||r.sp.a,b:$('#rn_spb').value||r.sp.b}};
+ document.querySelectorAll('[data-rne]').forEach(b=>b.onclick=()=>{rd();r.every=+b.dataset.rne;if(r.sp){const a=r.sp.a;r.sp={a,b:shift(a,(r.every||12)-1)}}drawRn()});
  document.querySelectorAll('[data-rna]').forEach(b=>b.onclick=()=>{rd();r.acc=b.dataset.rna;drawRn()});
- $('#rn_sp').onclick=()=>{rd();if(r.sp)r.sp=null;else{const a=mkey(r.d);r.sp={a,b:shift(a,11)}}drawRn()};
+ $('#rn_sp').onclick=()=>{rd();if(r.sp)r.sp=null;else{const a=mkey(r.d);r.sp={a,b:shift(a,(rnEv(r)||12)-1)}}drawRn()};
  document.querySelectorAll('[data-rnq]').forEach(b=>b.onclick=()=>{rd();const v=b.dataset.rnq,m=mkey(r.d);r.sp=v==='b'?{a:shift(m,-11),b:m}:{a:m,b:shift(m,+v-1)};drawRn()});
+ $('#rn_d').onchange=()=>{const old=mkey(r.d);rd();if(r.sp&&r.sp.a===old){const n=spMonths(r.sp).length;r.sp={a:mkey(r.d),b:shift(mkey(r.d),n-1)}}drawRn()};
+ if($('#rn_spn'))$('#rn_spn').onchange=()=>{rd();const n=Math.max(1,Math.min(60,parseInt($('#rn_spn').value)||0));if(n)r.sp={a:r.sp.a,b:shift(r.sp.a,n-1)};drawRn()};
  ['#rn_spa','#rn_spb','#rn_a'].forEach(q=>{const el=$(q);if(el)el.onchange=()=>{rd();drawRn()}});
  if($('#rn_del'))$('#rn_del').onclick=()=>ask(t('rnDelQ'),()=>{const pr=snap();S.meta.renew=rnList().filter(x=>x.id!==r.id);saveMeta();closeSheet();REMSIG='';syncReminders();render();offerUndo(pr,t('saved'))});
  $('#rn_go').onclick=()=>{rd();const a=N(r.a);if(!r.name){$('#rn_n').focus();return toast(t('fillReq'))}if(!(a>0)){$('#rn_a').focus();return toast(t('fillReq'))}
   if(r.sp&&spMonths(r.sp).length<2)return toast(t('spMin'));
-  const pr=snap(),o={id:r.id,name:r.name,a:Math.round(a*100)/100,d:r.d,cat:r.cat,acc:r.acc,rem:r.rem,sp:r.sp?{a:r.sp.a<=r.sp.b?r.sp.a:r.sp.b,b:r.sp.a<=r.sp.b?r.sp.b:r.sp.a}:null};if(RN.paid)o.paid=RN.paid;
+  const pr=snap(),o={id:r.id,name:r.name,a:Math.round(a*100)/100,d:r.d,cat:r.cat,acc:r.acc,rem:r.rem,every:rnEv(r),sp:r.sp?{a:r.sp.a<=r.sp.b?r.sp.a:r.sp.b,b:r.sp.a<=r.sp.b?r.sp.b:r.sp.a}:null};if(RN.last)o.last=RN.last;if(RN.done)o.done=RN.done;
   const L0=rnList(),i=L0.findIndex(x=>x.id===o.id);if(i>=0)L0[i]=o;else L0.push(o);saveMeta();closeSheet();REMSIG='';syncReminders();render();offerUndo(pr,t('saved'))}}
 // pay: the normal expense form, prefilled, with the renewal's spread already set (same option as any expense)
 function rnPay(id){const r=rnList().find(x=>x.id===id);if(!r)return;txForm(null);F.t='exp';if(catOrder('exp').includes(r.cat))F.cat=r.cat;F.acc=r.acc&&VIS().includes(r.acc)?r.acc:F.acc;F.a=String(r.a);F.det=r.name;if(r.sp)F.sp={...r.sp};F._renew=r.id;drawForm()}
-function rnPaid(x){const r=rnList().find(y=>y.id===F._renew);if(!r)return;r.paid=r.d;r.last={d:x.d,a:x.a,id:x.id};rnShift(r);delete r.paid;saveMeta();REMSIG='';try{syncReminders()}catch(e){}}
-function rnAlerts(){const o=[];for(const r of rnList()){const dl=rnLeft(r);if(dl<=(r.rem??RN_REM))o.push({lvl:dl<0?'r':'y',txt:`${esc(r.name)} · ${money(r.a)} · ${esc(dlabel(r.d))}`,at:'data-sub2="renew"'})}return o}
-function rnRem(){const td=today(),o=[];for(const r of rnList()){if(!r.d||r.d<td)continue;const days=r.rem??RN_REM,at=addDays(r.d,-days);
+function rnPaid(x){const r=rnList().find(y=>y.id===F._renew);if(!r)return;r.last={d:x.d,a:x.a,id:x.id};if(rnEv(r))rnShift(r);else r.done={d:x.d,a:x.a,id:x.id,sp:x.sp||null};saveMeta();REMSIG='';try{syncReminders()}catch(e){}}
+function rnAlerts(){const o=[];for(const r of rnList()){if(r.done)continue;const dl=rnLeft(r);if(dl<=(r.rem??RN_REM))o.push({lvl:dl<0?'r':'y',txt:`${esc(r.name)} · ${money(r.a)} · ${esc(dlabel(r.d))}`,at:'data-sub2="renew"'})}return o}
+function rnRem(){const td=today(),o=[];for(const r of rnList()){if(r.done||!r.d||r.d<td)continue;const days=r.rem??RN_REM,at=addDays(r.d,-days);
  if(days>0&&at>=td)o.push({id:'renew|'+r.id+'|'+r.d,at,title:t('rnNotifT'),text:t('rnNotif').replace('{x}',r.name).replace('{d}',dlabel(r.d)).replace('{a}',fmt(r.a))});
  o.push({id:'renew0|'+r.id+'|'+r.d,at:r.d,title:t('rnNotifT'),text:t('rnNotif0').replace('{x}',r.name).replace('{a}',fmt(r.a))})}return o}
-function vRenew(){const R=rnList().slice().sort((a,b)=>a.d.localeCompare(b.d)),yr=R.reduce((s0,r)=>s0+(+r.a||0),0),now=R.reduce((s0,r)=>s0+rnSave(r).m,0);
+function vRenew(){const all=rnList(),R=all.filter(r=>!r.done).sort((a,b)=>a.d.localeCompare(b.d)),D=all.filter(r=>r.done).sort((a,b)=>b.done.d.localeCompare(a.done.d)),cur=mkey(today());
+ const per=R.reduce((s0,r)=>s0+(+r.a||0)/(rnEv(r)||12),0),now=R.reduce((s0,r)=>s0+rnSave(r).m,0),inB=spList().reduce((s0,x)=>s0+spShare(x,cur),0);
  const row=r=>{const dl=rnLeft(r),S0=rnSave(r),ms=r.sp?spMonths(r.sp):[];
   return `<div class="li"><span class="gi rnd" style="--c:#7C3AED">${svgI('cal')}</span><div class="d"><b dir="auto">${esc(r.name)}</b>
-  <span>${esc(dlabel(r.d))} · <b class="${dl<=(r.rem??RN_REM)?'up':''}">${dl<0?t('rnLate'):dl===0?t('remToday'):dl===1?t('remTomorrow'):t('remIn')+' <span class="num">'+dl+'</span> '+t('remDaysW')}</b> · ${an(r.acc)}</span>
+  <span>${rnPer(r)} · ${esc(dlabel(r.d))} · <b class="${dl<=(r.rem??RN_REM)?'up':''}">${dl<0?t('rnLate'):dl===0?t('remToday'):dl===1?t('remTomorrow'):t('remIn')+' <span class="num">'+dl+'</span> '+t('remDaysW')}</b> · ${an(r.acc)}</span>
   <span style="display:block">${(S0.n>1?t('rnSaveM'):t('rnSave1')).replace('{a}',money(S0.m)).replace('{n}',S0.n)}</span>
   ${ms.length>1?`<span style="display:block"><span class="nobt">${t('spBadge').replace('{n}',ms.length).replace('{a}',fmt(spShare({a:r.a,sp:r.sp},ms[0])))}</span></span>`:''}
   ${r.last?`<span style="display:block" class="note">${t('rnLast').replace('{d}',esc(dlabel(r.last.d))).replace('{a}',money(r.last.a))}</span>`:''}</div>
   <b>${money(r.a)}</b><button class="mini" data-rnpay="${esc(r.id)}">${t('rnPay')}</button><button class="mini" data-rned="${esc(r.id)}" aria-label="${t('edit')}">✎</button></div>`};
- return `${R.length?pHero('hx-pur','cal',t('rnPerM'),money(yr/12),[[t('rnPerY'),money(yr)],[t('rnNow'),money(now)]]):''}
+ const drow=r=>{const ms=r.done.sp?spMonths(r.done.sp):[],left=ms.filter(k=>k>=cur).length;return `<div class="li"><div class="d"><b dir="auto">${esc(r.name)}</b><span>${t('rnPaidOn').replace('{d}',esc(dlabel(r.done.d))).replace('{a}',money(r.done.a))}</span>${ms.length>1?`<span style="display:block">${left?t('rnSpLeft').replace('{n}',left).replace('{a}',money(spShare({a:r.done.a,sp:r.done.sp},cur)||spShare({a:r.done.a,sp:r.done.sp},ms[ms.length-1]))):t('rnSpDone')}</span>`:''}</div><button class="mini" data-rned="${esc(r.id)}" aria-label="${t('edit')}">✎</button></div>`};
+ return `${R.length||inB?pHero('hx-pur','cal',t('rnPerM'),money(per),[[t('rnNow'),money(now)],[t('rnInBud'),money(inB)]]):''}
  <div class="card">${sh('cal','#7C3AED',t('renew'),`<button class="mini" data-rnadd="1">+ ${t('rnAdd')}</button>`)}
  ${R.length?R.map(row).join(''):`<p class="note" style="margin-top:0">${t('rnIntro')}</p>`}
- ${R.length?`<p class="note">${t('rnHow')}</p>`:''}</div>`}
+ ${R.length?`<p class="note">${t('rnHow')}</p>`:''}</div>
+ ${D.length?`<details class="card"><summary class="t"><b>${t('rnDoneH')}</b> <span class="num">${D.length}</span><span class="chev">▾</span></summary>${D.map(drow).join('')}</details>`:''}`}
 // ---------- occasions (Ramadan, Eid, a wedding...): own budget, optional parts, tagged expenses stay out of the month's category budgets ----------
 // S.meta.occ=[{id,name,a,b (dates),bud,items:[{id,n,bud}],closed:{at,spent}|undefined}]; an expense carries x.occ=id and optionally x.occi=item id
 const occList=()=>S.meta.occ=S.meta.occ||[];
@@ -4054,7 +4066,9 @@ function rpMonthTx(k){const y=yOf(k),Y=yrs()[y];if(!Y||ARV)return S.months[k]||[
  if(!r){RPARC.wait=1;return S.months[k]||[]}if(!r._m){r._m={};for(const x of r.tx||[])(r._m[mkey(x.d)]=r._m[mkey(x.d)]||[]).push(x)}
  const arc=r._m[k]||[],ids=new Set(arc.map(x=>String(x.id)));return arc.concat((S.months[k]||[]).filter(x=>!ids.has(String(x.id))))}
 function rpTx(ms,type){const set=new Set(ms),G=RP.groups.length?new Set(RP.groups):null,A=RP.accs.length?new Set(RP.accs):null;const out=[];RPARC=[];
- for(const k of ms)for(const x of rpMonthTx(k)){if(x.t!==type||x.cat==='Adjustment')continue;if(A&&!A.has(x.acc))continue;if(type==='exp'){if(G&&!G.has(x.cat))continue;if(RP.who&&x.who!==RP.who)continue}out.push(x)}return out}
+ const SPL=type==='exp'?spList():[],SPI=new Set(SPL.map(x=>String(x.id)));
+ for(const x of SPL){if(A&&!A.has(x.acc))continue;if(G&&!G.has(x.cat))continue;if(RP.who&&x.who!==RP.who)continue;for(const k of ms){const v=spShare(x,k);if(v)out.push(Object.assign({},x,{a:v,d:k+'-'+String(Math.min(+String(x.d).slice(8,10)||1,dim(k))).padStart(2,'0')}))}}
+ for(const k of ms)for(const x of rpMonthTx(k)){if(x.t!==type||x.cat==='Adjustment')continue;if(SPI.has(String(x.id)))continue;if(A&&!A.has(x.acc))continue;if(type==='exp'){if(G&&!G.has(x.cat))continue;if(RP.who&&x.who!==RP.who)continue}out.push(x)}return out}
 const sumBy=(L0,f)=>{const o={};for(const x of L0){const k=f(x);o[k]=(o[k]||0)+x.a}return o};
 const PCI='#16a34a',PCE='#ea580c';
 function rpColor(c){return /^#/.test(c)?c:gColor(c)}
