@@ -597,6 +597,20 @@ public class MainActivity extends Activity {
             prefs.edit().putString("rules", json).apply();
         }
 
+        /** The daily "did you log today?" reminder from the page: {on, h, m, title, text, logged}. */
+        @JavascriptInterface
+        public void setDaily(String json) {
+            prefs.edit().putString("daily", json).apply();
+            Remind.scheduleDaily(MainActivity.this);
+        }
+
+        /** The weekly summary notification from the page: {on, dow, h, m, title, text}. */
+        @JavascriptInterface
+        public void setWeekly(String json) {
+            prefs.edit().putString("weekly", json).apply();
+            Remind.sched(MainActivity.this, "weekly", 7003, Remind.WEEKLY);
+        }
+
         /** Upcoming due-date reminders from the page: [{id, at:'yyyy-MM-dd', title, text}]. */
         @JavascriptInterface
         public void setReminders(String json) {
