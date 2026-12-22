@@ -964,6 +964,8 @@ const ACCS=['debit','bank2','bank3','cash','vf','home','credit'];
 const ATYPE={debit:'bank',bank2:'bank',bank3:'bank',cash:'cash',vf:'wallet',home:'home',credit:'credit'};
 let L=(()=>{try{return localStorage.getItem('mm_lang')||'ar'}catch(e){return 'ar'}})();
 const t=k=>T[L][k]??k;
+Object.assign(T.ar,{bsg:'ميزانية مقترحة',bsgIntro:'ميزانية لكل بند من متوسط اللي صرفته فعلاً، مش من الميزانية اللي كنت حاططها. تطبّقها كلها أو بند بند أو تسيبها.',bsgShow:'اعرض',bsgHide:'اخفي',bsg3:'آخر 3 شهور',bsg6:'آخر 6 شهور',bsg12:'آخر سنة',bsgOn:'متوسط {n} شهور من {a} لـ {b}.',bsgFew:'متاح {n} شهور بس فيها مصاريف، من {a} لـ {b}.',bsgRound:'الأرقام متقرّبة لأقرب 50 لفوق، ومن غير مصاريف المناسبات.',bsgNone:'مفيش مصاريف متسجلة في الشهور اللي فاتت عشان أقترح منها.',bsgAvg:'متوسط',bsgCur:'الحالية',bsgSame:'زي الحالية',bsgDo1:'طبّق',bsgAll:'طبّق على كل البنود',bsgTot:'الإجمالي المقترح',bsgAllQ:'تحط الميزانية المقترحة للشهر ده مكان الميزانية الحالية لكل البنود دي؟',bsgOk:'اتحطت الميزانية المقترحة',bsgOther:'عام'});
+Object.assign(T.en,{bsg:'Suggested budget',bsgIntro:'A budget for each category from the average you actually spent, not from the budget you had set. Apply it all, one category at a time, or ignore it.',bsgShow:'Show',bsgHide:'Hide',bsg3:'Last 3 months',bsg6:'Last 6 months',bsg12:'Last year',bsgOn:'Average of {n} months, {a} to {b}.',bsgFew:'Only {n} months with spending, {a} to {b}.',bsgRound:'Rounded up to the nearest 50, without occasion spending.',bsgNone:'No spending recorded in past months to suggest from.',bsgAvg:'Average',bsgCur:'Current',bsgSame:'Same as now',bsgDo1:'Apply',bsgAll:'Apply to all categories',bsgTot:'Suggested total',bsgAllQ:'Put the suggested budget for this month in place of the current budget for all these categories?',bsgOk:'Suggested budget applied',bsgOther:'General'});
 Object.assign(T.ar,{bin:'سلة المحذوفات',binSub:'الحركات اللي اتمسحت بترجع بضغطة لمدة 30 يوم',binIntro:'أي حركة تمسحها بتفضل هنا 30 يوم، وتقدر ترجّعها بضغطة. وهي في السلة مش بتتحسب في الأرصدة ولا الميزانية ولا التقارير.',binRes:'رجّعها',binBack:'رجعت مكانها',binMoved:'اتنقلت لسلة المحذوفات، وتقدر ترجّعها لمدة 30 يوم',binLeft:'اتمسحت {d} · فاضل {n} يوم',binNone:'السلة فاضية',binEmpty:'فضّي السلة',binEmptyQ:'تمسح كل اللي في السلة نهائي؟ مش هتقدر ترجّعهم.',binDelQ:'تمسحها نهائي؟ مش هتقدر ترجّعها.'});
 Object.assign(T.en,{bin:'Recycle bin',binSub:'Deleted entries come back with one tap for 30 days',binIntro:'Any entry you delete stays here for 30 days and comes back with one tap. While it is here it is left out of balances, budgets and reports.',binRes:'Restore',binBack:'Restored',binMoved:'Moved to the recycle bin; you can restore it for 30 days',binLeft:'Deleted {d} · {n} days left',binNone:'The bin is empty',binEmpty:'Empty the bin',binEmptyQ:'Delete everything in the bin for good? You can\'t restore them.',binDelQ:'Delete it for good? You can\'t restore it.'});
 Object.assign(T.ar,{tags:'الوسوم',tagsSub:'اجمع مصاريف مشروع زي «الشقة» من كل البنود',tgL:'وسوم (اختياري)',tgPh:'مثلاً: الشقة، شغل',tgIntro:'حط على أي مصروف كلمة زي «الشقة» أو «شغل» وانت بتسجّله، حتى لو البنود مختلفة. وهنا تدوس على الكلمة فتلاقي كل اللي اتصرف عليها من كل البنود في مكان واحد، من غير ما تغيّر تقسيم البنود.',tgPick:'اختار وسم عشان تشوف كل اللي اتصرف عليه.',tgN:'معاملات',tgRange:'من {f} لـ {t}',tgByCat:'حسب البنود',tgTx:'المعاملات'});
@@ -3127,6 +3129,7 @@ function vBudget(){const k=curM,sp=grpSpend(k),inc=monthSum(k,'inc'),AG=S.meta.g
  <div class="card">${sh('repeat','#4338CA',t('budCopy'))}${SRC.length?`<div class="row2"><div><label class="f" for="bcFrom">${t('copyFrom')}</label><select class="in" id="bcFrom">${SRC.map(x=>`<option value="${x}">${mlabel(x)}</option>`).join('')}</select></div>
   <div><label class="f" for="bcMode">${t('copyMode')}</label><select class="in" id="bcMode"><option value="fill">${t('fillEmpty')}</option><option value="all">${t('replAll')}</option></select></div></div>
   <div class="btns"><button class="btn sm" data-act="budcopy">${t('copyDo')}</button></div>`:`<p class="note" style="margin:0">${t('noSrc')}</p>`}</div>
+ ${bsgCard()}
  ${pHero('',`target`,t('leftToSpend'),`<span class="${tb-ts<0?'wneg':''}">${money(tb-ts)}</span>`,[[t('spent'),money(ts)],[t('budget'),money(tb)],...(oob?[[t('oob'),money(oob)]]:[])],`<div class="htot"><span>${t('grpTot')}</span><b>${money(allSp)}</b><small>${t('grpTotS').replace('{a}',fmt(allSp-cardSp)).replace('{c}',fmt(cardSp))}</small></div><div class="hbar"><i class="${ts>tb?'over':''}" style="width:${tb?Math.min(100,ts/tb*100):0}%"></i></div><p class="hnote">${pctTxt(ts,tb)}${inc?' · '+pctTxt(ts,0,inc):''}</p>`,(()=>{const G=budGap(k);return G?`<div class="gapw gaph">⚠ ${gapTxt(G)}</div>`:''})())}
  <div class="btns" style="margin:0 0 12px"><button class="btn ghost" data-act="addgroup">+ ${t('addGroup')}</button></div>
  ${G.map(g=>{const b=gBud(g,k),s=sp[g.id]||0,open=bOpen.has(g.id),ss=open?subSpend(k,g.id):{},legacy=b>0&&!gHasSub(g,k);
@@ -3419,6 +3422,33 @@ function vBin(){binPurge();const L0=binList(),td=today();
  return `<div class="card">${sh('trash','#64748B',t('bin'),L0.length?`<button class="mini" data-binall="1">${t('binEmpty')}</button>`:'')}
  <p class="note" style="margin-top:0">${t('binIntro')}</p>
  ${L0.length?L0.map(b=>{const x=b.x,left=BIN_DAYS-diffDays(b.at,td);return `<div class="li"><div class="d"><b dir="auto">${x.t==='trf'?esc(an(x.acc)+' ← '+an(x.to)):esc(x.det||cn(x.cat)||t(x.t))}</b><span>${t(x.t)} · ${esc(dlabel(x.d))} · ${an(x.acc)}</span><span style="display:block" class="note">${t('binLeft').replace('{d}',esc(dlabel(b.at))).replace('{n}',Math.max(0,left))}</span></div><b>${money(x.a)}</b><button class="mini" data-binres="${esc(String(x.id))}">${t('binRes')}</button><button class="mini" data-bindel="${esc(String(x.id))}" aria-label="${t('del')}">×</button></div>`}).join(''):`<p class="note">${t('binNone')}</p>`}</div>`}
+// ---------- suggested budget: average actual spending over the last 3, 6 or 12 months ----------
+let BSGP=3,BSGO=false;
+const r50=v=>v>0?Math.ceil(v/50)*50:0;
+function bsgMonths(n){const out=[];for(let i=1;i<=n;i++){const m=shift(curM,-i);if((S.months[m]||[]).some(x=>x.t==='exp'))out.push(m)}return out}
+function bsgSubAvg(gid,ms){const o={};for(const m of ms){for(const x of S.months[m]||[])if(x.t==='exp'&&x.cat===gid&&!x.occ&&!(x.sp&&spMonths(x.sp).length>1))o[x.det||'']=(o[x.det||'']||0)+x.a;
+ for(const x of spList())if(!x.occ&&x.cat===gid){const v=spShare(x,m);if(v)o[x.det||'']=(o[x.det||'']||0)+v}}
+ for(const k in o)o[k]=o[k]/ms.length;return o}
+function bsgCalc(n){const ms=bsgMonths(n);if(!ms.length)return {ms,G:[]};
+ const G=(S.meta.groups||[]).map(g=>{let tot=0;for(const m of ms)tot+=grpSpend(m)[g.id]||0;const avg=tot/ms.length;if(!(avg>0))return null;
+  const useSubs=g.subs.length&&curM>=legCut()||g.subs.some(x=>bAt(x,curM)>0);let subs=null,sug;
+  if(useSubs){const A=bsgSubAvg(g.id,ms),named=Object.entries(A).filter(([k,v])=>k&&v>0),nsum=named.reduce((s,[,v])=>s+v,0),un=A['']||0;
+   subs=named.length?named.map(([n,v])=>[n,r50(v+un*v/nsum)]):[[t('bsgOther'),r50(avg)]];sug=subs.reduce((s,x)=>s+x[1],0)}
+  else sug=r50(avg);
+  return {g,avg,sug,subs,cur:gBud(g,curM)}}).filter(Boolean).sort((a,b)=>b.sug-a.sug);
+ return {ms,G}}
+function bsgApply(it){const g=it.g;if(it.subs){for(const o of g.subs)if(!it.subs.some(x=>x[0]===o.n)&&o.bm)delete o.bm[curM];
+  for(const [n,v] of it.subs){let o=g.subs.find(x=>x.n===n);if(!o){o={n,b:0};g.subs.push(o)}setBud(o,v)}if(g.bm)delete g.bm[curM]}
+ else setBud(g,it.sug);(S.meta.budM=S.meta.budM||{})[curM]=1}
+function bsgCard(){const head=sh('spark','#7C3AED',t('bsg'),`<button class="mini" data-bsgo="1">${BSGO?t('bsgHide'):t('bsgShow')}</button>`);
+ if(!BSGO)return `<div class="card">${head}<p class="note" style="margin:0">${t('bsgIntro')}</p></div>`;
+ const R=bsgCalc(BSGP),tot=R.G.reduce((s,x)=>s+x.sug,0);
+ return `<div class="card">${head}<p class="note" style="margin-top:0">${t('bsgIntro')}</p>
+ <div class="seg">${[[3,'bsg3'],[6,'bsg6'],[12,'bsg12']].map(([n,k])=>`<button class="${BSGP===n?'on':''}" data-bsgp="${n}">${t(k)}</button>`).join('')}</div>
+ ${!R.ms.length?`<p class="note">${t('bsgNone')}</p>`:`<p class="note">${(R.ms.length<BSGP?t('bsgFew'):t('bsgOn')).replace('{n}',R.ms.length).replace('{a}',esc(mlabel(R.ms[R.ms.length-1]))).replace('{b}',esc(mlabel(R.ms[0])))} ${t('bsgRound')}</p>
+ ${R.G.map(it=>`<div class="li">${gChip(it.g.id,'sm')}<div class="d"><b>${esc(cn(it.g.id))}</b><span>${t('bsgAvg')} ${money(it.avg)} · ${t('bsgCur')} ${it.cur?money(it.cur):t('noBud')}</span>${it.subs&&it.subs.length>1?`<span style="display:block" class="note">${it.subs.map(([n,v])=>esc(n)+' '+fmt(v)).join(' · ')}</span>`:''}</div><b>${money(it.sug)}</b>${Math.round(it.cur)===it.sug?`<span class="note">${t('bsgSame')}</span>`:`<button class="mini" data-bsgone="${esc(it.g.id)}">${t('bsgDo1')}</button>`}</div>`).join('')}
+ <div class="li"><div class="d"><b>${t('bsgTot')}</b></div><b>${money(tot)}</b></div>
+ <div class="btns"><button class="btn sm" data-bsgall="1">${t('bsgAll')}</button></div>`}</div>`}
 // ---------- zakat calculator ----------
 const ZK_G=85,ZK_R=.025;
 const zCfg=()=>{const z=S.meta.zakat=S.meta.zakat||{};for(const [k,v] of Object.entries({jew:0,lent:1,gam:1,debt:1,inst:0,start:''}))if(z[k]===undefined)z[k]=v;return z};
@@ -4617,6 +4647,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.occclose){occClose(d.occclose);return}
  if(d.occagain){closeSheet();occAgain(d.occagain);return}
  if(d.occview){occView(d.occview);return}
+ if(d.bsgo){BSGO=!BSGO;render();return}
+ if(d.bsgp){BSGP=+d.bsgp;render();return}
+ if(d.bsgone){const it=bsgCalc(BSGP).G.find(x=>x.g.id===d.bsgone);if(it){bsgApply(it);saveMeta();render();toast(t('bsgOk'))}return}
+ if(d.bsgall){ask(t('bsgAllQ'),()=>{bsgCalc(BSGP).G.forEach(bsgApply);saveMeta();render();toast(t('bsgOk'))});return}
  if(d.binres){binRestore(d.binres);return}
  if(d.bindel){ask(t('binDelQ'),()=>{S.meta.bin=binList().filter(b=>String(b.x.id)!==d.bindel);saveMeta();render()});return}
  if(d.binall){ask(t('binEmptyQ'),()=>{S.meta.bin=[];saveMeta();render()});return}
