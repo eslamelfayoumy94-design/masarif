@@ -10,7 +10,7 @@ android {
         applicationId "com.masarif.app"
         minSdk 24
         targetSdk 34
-        versionCode 144
+        versionCode 145
         versionName "10.11"
     }
 
