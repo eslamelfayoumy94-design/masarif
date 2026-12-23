@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
         if (a != null && a.pageReady) a.toPage(kind, text);
     }
     private boolean wantUpd = false;
+    private String wantRem = null;
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private String pendingBackup;
@@ -80,6 +81,7 @@ public class MainActivity extends Activity {
         wantReview = getIntent() != null && getIntent().getBooleanExtra("review", false);
         wantSms = smsOf(getIntent());
         wantUpd = getIntent() != null && getIntent().getBooleanExtra("update", false);
+        wantRem = getIntent() != null ? getIntent().getStringExtra("rem") : null;
         Remind.schedule(this);
         web = new WebView(this);
         setContentView(web);
@@ -102,6 +104,7 @@ public class MainActivity extends Activity {
                 if (wantSms != null) { final String m = wantSms; wantSms = null; wantReview = false; view.postDelayed(() -> toPage("opensms", m), 1200); }
                 if (wantReview) { wantReview = false; view.postDelayed(() -> toPage("review", "1"), 1200); }
                 if (wantUpd) { wantUpd = false; view.postDelayed(() -> toPage("openupd", "1"), 1500); }
+                if (wantRem != null) { final String r = wantRem; wantRem = null; view.postDelayed(() -> toPage("openrem", r), 1300); }
             }
 
             @Override
@@ -145,6 +148,10 @@ public class MainActivity extends Activity {
         }
         if (intent != null && intent.getBooleanExtra("update", false)) {
             if (pageReady) web.postDelayed(() -> toPage("openupd", "1"), 300); else wantUpd = true;
+        }
+        final String rem = intent != null ? intent.getStringExtra("rem") : null;
+        if (rem != null) {
+            if (pageReady) web.postDelayed(() -> toPage("openrem", rem), 300); else wantRem = rem;
         }
         String m = smsOf(intent);
         if (m != null) {

@@ -126,7 +126,7 @@ public class Remind extends BroadcastReceiver {
                 if (o == null) continue;
                 String at = o.optString("at"), id = o.optString("id");
                 if (at.compareTo(today) > 0 || at.compareTo(early) < 0 || seen.contains(id)) continue;
-                Intent open = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                Intent open = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("rem", id);
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
                 PendingIntent pi = PendingIntent.getActivity(ctx, id.hashCode(), open, flags);
                 android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26
