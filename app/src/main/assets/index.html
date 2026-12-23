@@ -2512,8 +2512,8 @@ const IXC=['#1D9E75','#534AB7','#8B85E0','#5DCAA5','#D97706','#0EA5E9','#DB2777'
 function instTab(){const C=credits(),k=mkey(today()),td=today(),IL=instMonth(k),cS=instSum(IL.filter(x=>x.kind==='card')),dS=instSum(IL.filter(x=>x.kind==='dir'));
  const nc=S.meta.installments.filter(i=>!i.arch&&i.paid<i.months).length,dA=dinList().filter(d=>!d.arch&&!dinInfo(d).done),nd=dA.length;
  const TT=cS.T+dS.T,PP=Math.min(TT,cS.P+dS.P),pc=TT?Math.round(PP/TT*100):0;
- // the counts in the hero come from the same list as its amounts: each installment once, and only if it has an amount this month
- const icnt=L=>new Set(L.filter(x=>x.a>0).map(x=>x.kind+':'+(x.i?x.i.id:x.dd.id))).size,hN=icnt(IL),hC=icnt(IL.filter(x=>x.kind==='card')),hD=icnt(IL.filter(x=>x.kind==='dir'));
+ // the counts in the hero: each installment once, only if it has an amount this month and is still active (same rule as «أقساط شغالة» below)
+ const iact=x=>x.kind==='card'?(!x.i.arch&&x.i.paid<x.i.months&&instLeft(x.i)>0):(()=>{const I=dinInfo(x.dd);return !x.dd.arch&&!I.done&&I.left>0})(),icnt=L=>new Set(L.filter(x=>x.a>0&&iact(x)).map(x=>x.kind+':'+(x.i?x.i.id:x.dd.id))).size,hN=icnt(IL),hC=icnt(IL.filter(x=>x.kind==='card')),hD=icnt(IL.filter(x=>x.kind==='dir'));
  const ring=(p,c)=>`<span class="ixg" style="--p:${p}%;--c:${c}"><span class="num">${Math.round(p)}%</span></span>`;
  const ctile=(c,i)=>{const pp=Math.min(100,i.paid/(i.months||1)*100),no=i.paid+1,nb=i.early?i.early.dk:i.pm?shift(i.pm,1):billOf(c,lastClose(c)).dk;
   return `<div class="ixt"><div class="ixth">${ring(pp,'#534AB7')}<b dir="auto">${esc(i.name)}</b></div><b class="num ixta">${money(instMonthly(i))}</b>
