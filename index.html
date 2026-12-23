@@ -725,6 +725,11 @@ html[data-ui=navy] nav.tabs .fab{background:#1B2A63!important;box-shadow:0 10px 
 .pxch{width:100%;height:auto;display:block}.pxlg{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--mute);margin-top:4px}.pxlg i{display:inline-block;width:14px;height:0;border-top:2.6px solid var(--nv,#0F766E);vertical-align:middle;margin-inline-end:4px}.pxlg i.d{border-top-style:dashed;border-top-width:2px}.pxlg i.b{height:8px;border:0;background:var(--nv,#0F766E);opacity:.2}.pxlg i.g{border-top-color:var(--mute);opacity:.6}.pxlg i.w{border-top:0;border-inline-start:1.5px solid var(--ink);height:10px;width:0}
 .pxtbl tr[data-px]{cursor:pointer}.pxi-w{color:var(--acc2,#c8371e)}.pxi-g{color:#15803d}
 @media (max-width:380px){.pxsc{grid-template-columns:1fr}}
+.rnr{padding:16px 0}.rnr+.rnr{border-top:1px solid var(--line)}
+.rnh{display:flex;align-items:center;gap:10px;margin-bottom:8px}.rnn{flex:1;min-width:0}.rnn b{display:block;font-size:16px;font-weight:700;overflow-wrap:anywhere}.rnn small{display:block;font-size:13px;color:var(--mute)}.rna{font-size:18px;font-weight:800;white-space:nowrap}
+.rnk{display:flex;justify-content:space-between;gap:12px;font-size:13px;line-height:1.9}.rnk>span:first-child{color:var(--mute);flex:none}.rnk>span:last-child{text-align:end}
+.rns{margin-top:8px;padding:7px 10px;border-radius:10px;font-size:13px;background:color-mix(in srgb,var(--mute) 12%,transparent)}
+.rnb{display:flex;gap:8px;margin-top:10px}.rnb .mini:first-child{flex:1}.rnb .mini{min-height:42px}
 .nobt{display:inline-block;font-size:10px;font-weight:700;padding:0 6px;border-radius:6px;background:#E0E7FF;color:#3730A3}
 .rcr .rcin{margin-top:8px}.rcr .rcd{align-items:center;gap:8px;flex-wrap:wrap}
 .fdb{display:block;width:100%;text-align:start;background:none;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px;font:inherit;color:inherit;cursor:pointer}
@@ -3283,6 +3288,11 @@ function rnAlerts(){const o=[],td0=today();for(const x of spAll())if(x.d>td0&&di
 function rnRem(){const td=today(),o=[];for(const r of rnList()){if(r.done||!r.d||r.d<td)continue;const days=r.rem??RN_REM,at=addDays(r.d,-days);
  if(days>0&&at>=td)o.push({id:'renew|'+r.id+'|'+r.d,at,title:t('rnNotifT'),text:t('rnNotif').replace('{x}',r.name).replace('{d}',dlabel(r.d)).replace('{a}',fmt(r.a))});
  o.push({id:'renew0|'+r.id+'|'+r.d,at:r.d,title:t('rnNotifT'),text:t('rnNotif0').replace('{x}',r.name).replace('{a}',fmt(r.a))})}return o.concat(spFutRem())}
+Object.assign(T.ar,{rnDueL:'معاد الدفع',rnSpL:'التوزيع',rnSpV:'{n} · {a} في الشهر',rnLastL:'آخر دفعة',rnAddS:'إضافة'});
+Object.assign(T.en,{rnDueL:'Due',rnSpL:'Spread',rnSpV:'{n} · {a} a month',rnLastL:'Last paid',rnAddS:'Add'});
+// Arabic counts: 2 takes the dual, 3 to 10 the plural, 11 and up the singular
+const rnIn=n=>L==='ar'?(n===2?'بعد يومين':`بعد <span class="num">${n}</span> ${n%100>=3&&n%100<=10?'أيام':'يوم'}`):`in <span class="num">${n}</span> days`;
+const rnMon=n=>L==='ar'?(n===2?'شهرين':`<span class="num">${n}</span> ${n%100>=3&&n%100<=10?'شهور':'شهر'}`):`<span class="num">${n}</span> months`;
 // an expense saved from the normal form that looks like a due spread expense: same category, same name (or no name and about the same amount), within a month of its date
 function rnMatch(x){return rnList().find(r=>!r.done&&r.cat===x.cat&&Math.abs(diffDays(x.d,r.d))<=31&&(x.det?x.det===r.name:Math.abs(x.a-(+r.a||0))<=(+r.a||0)*.1))||null}
 function rnLinkAsk(r,xid){ask(t('rnLinkQ').replace('{x}',r.name).replace('{d}',dlabel(r.d)),()=>{const x=allTx().find(y=>y.id===xid);if(!x)return;
@@ -3313,18 +3323,20 @@ function vRenew(){const all=rnList(),R=all.filter(r=>!r.done).sort((a,b)=>a.d.lo
   ${g.end?'':`<div class="btns" style="margin-top:8px">${hasR?`<span class="nobt">${t('spRepOn')}</span>`:`<button class="mini" data-sprep="${esc(g.cat)}" data-det="${esc(g.det)}">${t('spRep')}</button>`}</div>`}</div>`};
  const byGrp=L0=>{const o=catOrder('exp'),m={};for(const g of L0)(m[g.cat]=m[g.cat]||[]).push(g);return Object.keys(m).sort((a,b)=>o.indexOf(a)-o.indexOf(b)).map(c=>`<div class="spgh">${esc(cn(c))}</div>${m[c].map(card).join('')}`).join('')};
  const act=G.filter(g=>!g.end&&!g.fut),fin=G.filter(g=>g.end);
- const row=r=>{const dl=rnLeft(r),ms=r.sp?spMonths(r.sp):[];
-  return `<div class="spc ${dl<=(r.rem??RN_REM)?'spw':''}"><div class="spt"><b dir="auto">${esc(r.name)}</b><b class="num">${money(r.a)}</b></div>
-  <span class="note">${rnPer(r)} · ${an(r.acc)}${ms.length>1?' · '+t('spfWill').replace('{n}',ms.length).replace('{a}',money(spShare({a:r.a,sp:r.sp},ms[0]))):''}</span>
-  <span class="spdue ${dl<=(r.rem??RN_REM)?'on':''}">${esc(dlabel(r.d))} · ${dleft(dl)}</span>
-  ${r.last?`<span class="note" style="display:block">${t('rnLast').replace('{d}',esc(dlabel(r.last.d))).replace('{a}',money(r.last.a))}</span>`:''}
-  <div class="btns" style="margin-top:8px"><button class="mini" data-rnpay="${esc(r.id)}">${t('rnPay')}</button><button class="mini" data-rned="${esc(r.id)}">${t('edit')}</button></div></div>`};
- const frow=x=>{const dl=diffDays(td,x.d),ms=spMonths(x.sp);return `<div class="spc ${dl<=3?'spw':''}"><div class="spt"><b dir="auto">${esc(spName(x))}</b><b class="num">${money(x.a)}</b></div>
-  <span class="note">${t('spFut')} · ${an(x.acc)} · ${t('spfWill').replace('{n}',ms.length).replace('{a}',money(spShare(x,ms[0])))}</span><span class="spdue ${dl<=3?'on':''}">${esc(dlabel(x.d))} · ${dleft(dl)}</span>
-  <div class="btns" style="margin-top:8px"><button class="mini" data-edit="${esc(x.id)}">${t('edit')}</button></div></div>`};
+ const row=r=>{const dl=rnLeft(r),ms=r.sp?spMonths(r.sp):[],w=dl<=(r.rem??RN_REM);
+  return `<div class="rnr"><div class="rnh"><span class="gi rnd" style="--c:#7C3AED">${svgI('cal')}</span><div class="rnn"><b dir="auto">${esc(r.name)}</b><small>${rnPer(r)} · <bdi>${an(r.acc)}</bdi></small></div><b class="rna">${money(r.a)}</b></div>
+  <div class="rnk"><span>${t('rnDueL')}</span><span>${esc(dlabel(r.d))} · <b class="${w?'up':''}">${dl<0?t('rnLate'):dl===0?t('remToday'):dl===1?t('remTomorrow'):rnIn(dl)}</b></span></div>
+  ${ms.length>1?`<div class="rnk"><span>${t('rnSpL')}</span><span>${t('rnSpV').replace('{n}',rnMon(ms.length)).replace('{a}',money(spShare({a:r.a,sp:r.sp},ms[0])))}</span></div>`:''}
+  ${r.last?`<div class="rnk"><span>${t('rnLastL')}</span><span>${esc(dlabel(r.last.d))} · ${money(r.last.a)}</span></div>`:''}
+  <div class="rnb"><button class="mini" data-rnpay="${esc(r.id)}">${t('rnPay')}</button><button class="mini" data-rned="${esc(r.id)}" aria-label="${t('edit')}">✎</button></div></div>`};
+ const frow=x=>{const dl=diffDays(td,x.d),ms=spMonths(x.sp);
+  return `<div class="rnr"><div class="rnh"><span class="gi rnd" style="--c:#B45309">${svgI('cal')}</span><div class="rnn"><b dir="auto">${esc(spName(x))}</b><small>${t('spFut')} · <bdi>${an(x.acc)}</bdi></small></div><b class="rna">${money(x.a)}</b></div>
+  <div class="rnk"><span>${t('rnDueL')}</span><span>${esc(dlabel(x.d))} · <b class="${dl<=3?'up':''}">${dl===0?t('remToday'):dl===1?t('remTomorrow'):rnIn(dl)}</b></span></div>
+  <div class="rnk"><span>${t('rnSpL')}</span><span>${t('rnSpV').replace('{n}',rnMon(ms.length)).replace('{a}',money(spShare(x,ms[0])))}</span></div>
+  <div class="rnb"><button class="mini" data-edit="${esc(x.id)}">${t('edit')}</button></div></div>`};
  return `${G.length||R.length?pHero('hx-pur','cal',t('spInB'),money(inB),[[t('spDue'),money(due)]]):''}
  <div class="card">${sh('cal','#7C3AED',t('spfH'))}${act.length?byGrp(act):`<p class="note" style="margin-top:0">${t('spfNone')}</p>`}</div>
- <div class="card">${sh('bell','#B45309',t('spuH'),`<button class="mini" data-rnadd="1">+ ${t('rnAdd')}</button>`)}
+ <div class="card">${sh('bell','#B45309',t('spuH'),`<button class="mini" data-rnadd="1" aria-label="${t('rnAdd')}">+ ${t('rnAddS')}</button>`)}
  ${R.length||FUT.length?FUT.map(frow).join('')+R.map(row).join(''):`<p class="note" style="margin-top:0">${t('rnIntro')}</p>`}
  ${R.length?`<p class="note">${t('rnHow')}</p>`:''}</div>
  ${fin.length?`<details class="card"><summary class="t"><b>${t('spdH')}</b> <span class="num">${fin.length}</span><span class="chev">▾</span></summary>${byGrp(fin)}</details>`:''}`}
