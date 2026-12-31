@@ -59,13 +59,14 @@ Every change is made on a branch first. Know which branch you work on before you
    - Any branch other than `main` builds the **separate test app** («مصاريفي تجريبي»,
      package `com.masarif.app.test`). It installs next to the real app, starts empty,
      has sync turned off, and shows an orange "test version" bar.
-   - The build publishes it to the branch's own **pre-release**, tag `test-<branch with / as ->`
-     (for example `test-partner-AbdAlrahman`, `test-eslam-forecast`). It is never marked latest, so the
-     real app never sees it.
+   - The build publishes it to the account's **pre-release**, tag `test-<first part of the branch name>`:
+     every `eslam/...` branch goes to `test-eslam`, every `partner/...` branch to `test-partner`.
+     It is never marked latest, so the real app never sees it. The latest push from that account wins.
    - The test app **updates itself from its settings** (Settings → update), exactly like the real
-     app, from its own branch's pre-release. Its version is `<base version>.<run number>`.
+     app, from its account's pre-release. Its version is `<base version>.<run number>`.
    - First install: send the person the direct link
-     `https://github.com/eslamelfayoumy94-design/masarif/releases/download/<tag>/masarif.apk`
+     `https://github.com/eslamelfayoumy94-design/masarif/releases/download/test-eslam/masarif.apk`
+     (Eslam) or `.../download/test-partner/masarif.apk` (the partner)
      (`masarif-lite.apk` if the full build is blocked). After that, updates come through settings.
    - To test with real numbers, the person opens a backup from the real app inside the test app.
    - Never ask anyone to install a branch build over the real app.

@@ -5,7 +5,7 @@ plugins {
 // Builds from branches other than main are a separate test app ("مصاريفي تجريبي") that installs
 // next to the real one and keeps its own data. CI sets MASARIF_TEST=1 for those builds.
 def testApp = System.getenv('MASARIF_TEST') == '1'
-// The test app updates itself from its branch's own pre-release (tag in MASARIF_CHANNEL, e.g. test-partner-dev).
+// The test app updates itself from its account's pre-release (tag in MASARIF_CHANNEL: test-eslam or test-partner).
 def testChannel = testApp ? (System.getenv('MASARIF_CHANNEL') ?: 'test') : ''
 def runNo = (System.getenv('GITHUB_RUN_NUMBER') ?: '0') as int
 
