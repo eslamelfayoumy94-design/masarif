@@ -4,7 +4,7 @@ Masarif is a personal expense app owned by Eslam Elfayoumy. Two people work on i
 each with their own Claude account:
 
 - **Eslam** (owner, repository admin).
-- **The partner** (collaborator), GitHub user `anawentawhwa-maker`.
+- **The partner, AbdAlrahman** (collaborator), GitHub user `anawentawhwa-maker`, branch `partner/AbdAlrahman`.
 
 Talk to the person in **Egyptian Arabic**, right to left, unless they ask otherwise.
 
@@ -29,7 +29,7 @@ Talk to the person in **Egyptian Arabic**, right to left, unless they ask otherw
 
 - `main` — releases are built from it. Changes reach it **only through a pull request**.
   No approval is required: the author merges their own PR.
-- `partner/dev` (or any `partner/**` branch) — the only branches the partner can push to.
+- `partner/AbdAlrahman` — the partner's branch (AbdAlrahman). Any `partner/**` branch is the only kind the partner can push to.
 - `backup/before-collab-10.27` — frozen backup of release 10.27. Never touch it.
 - Every other branch is admin-only.
 - Force pushes and branch deletion are blocked.
@@ -41,7 +41,7 @@ Every change is made on a branch first. Know which branch you work on before you
 | Account | Branch |
 |---|---|
 | Eslam's Claude | `eslam/<short-change-name>`, a new branch from `main` for each change |
-| The partner's Claude | `partner/dev` (or another `partner/<name>` branch) |
+| The partner's Claude (AbdAlrahman) | `partner/AbdAlrahman` |
 
 1. **Sync first.** Fetch, check out your branch, and merge `origin/main` into it.
    Say in your first reply which branch you are on.
@@ -60,7 +60,7 @@ Every change is made on a branch first. Know which branch you work on before you
      package `com.masarif.app.test`). It installs next to the real app, starts empty,
      has sync turned off, and shows an orange "test version" bar.
    - The build publishes it to the branch's own **pre-release**, tag `test-<branch with / as ->`
-     (for example `test-partner-dev`, `test-eslam-forecast`). It is never marked latest, so the
+     (for example `test-partner-AbdAlrahman`, `test-eslam-forecast`). It is never marked latest, so the
      real app never sees it.
    - The test app **updates itself from its settings** (Settings → update), exactly like the real
      app, from its own branch's pre-release. Its version is `<base version>.<run number>`.
