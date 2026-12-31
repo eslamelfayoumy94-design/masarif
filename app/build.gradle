@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
+// Builds from branches other than main are a separate test app ("مصاريفي تجريبي") that installs
+// next to the real one and keeps its own data. CI sets MASARIF_TEST=1 for those builds.
+def testApp = System.getenv('MASARIF_TEST') == '1'
+
 android {
     namespace 'com.masarif.app'
     compileSdk 34
@@ -12,6 +16,12 @@ android {
         targetSdk 34
         versionCode 162
         versionName "10.28"
+        manifestPlaceholders = [appLabel: '@string/app_name']
+        if (testApp) {
+            applicationIdSuffix '.test'
+            versionNameSuffix '-test'
+            manifestPlaceholders = [appLabel: 'مصاريفي تجريبي']
+        }
     }
 
     // Fixed signing key kept in the project, so every new build installs over the old one without losing data.

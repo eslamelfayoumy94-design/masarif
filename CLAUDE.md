@@ -46,7 +46,11 @@ Talk to the person in **Egyptian Arabic**, right to left, unless they ask otherw
      `node -e "new Function(require('fs').readFileSync('s.js','utf8'))"`.
    - Open the page in headless Chrome (Playwright), go through the screens you changed,
      and confirm there are no console errors.
-   - Pushing the branch runs a test build ("Build APK"). Its APK is a run artifact, not a release.
+   - Pushing the branch runs a test build ("Build APK"). On any branch other than `main` it builds
+     a **separate test app** («مصاريفي تجريبي», package `com.masarif.app.test`) as the run artifact
+     `masarif-test-apk`. It installs next to the real app, starts empty, has sync and in-app updates
+     turned off, and shows an orange "test version" bar. To test with real numbers, open a backup
+     from the real app inside it. Never ask anyone to install a branch build over the real app.
 5. **Push the branch** and tell the person what changed.
 
 ## Releasing (last step, right before merging)

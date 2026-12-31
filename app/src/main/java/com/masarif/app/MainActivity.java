@@ -494,6 +494,10 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** True in the separate test app built from a branch. */
+        @JavascriptInterface
+        public boolean isTest() { return Updater.isTest(MainActivity.this); }
+
         @JavascriptInterface
         public String appVersion() { return Updater.installedVersion(MainActivity.this); }
 

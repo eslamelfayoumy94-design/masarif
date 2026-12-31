@@ -70,8 +70,11 @@ public class Updater {
     }
 
     /** {ok, cur, ver, notes, url, newer} for this edition, or {ok:false, err}. Runs on the calling thread. */
+    static boolean isTest(Context ctx) { return ctx.getPackageName().endsWith(".test"); }
+
     static JSONObject check(Context ctx, boolean lite) {
         JSONObject r = new JSONObject();
+        if (isTest(ctx)) { try { r.put("ok", false).put("test", true); } catch (Exception ignored) { } return r; }
         try {
             JSONObject rel = new JSONObject(get(API));
             String body = rel.optString("body", ""), ver = "", notes = "";
@@ -106,6 +109,7 @@ public class Updater {
 
     /** Daily background check: one notification per new version, unless turned off in settings. */
     static void bgCheck(Context ctx, BroadcastReceiver.PendingResult done) {
+        if (isTest(ctx)) { if (done != null) done.finish(); return; }
         new Thread(() -> {
             try {
                 SharedPreferences prefs = ctx.getSharedPreferences("masarif", Context.MODE_PRIVATE);
@@ -138,6 +142,7 @@ public class Updater {
 
     /** Downloads the APK (progress 0-100 to the page as "updprog") then opens the system installer. */
     static void install(Context ctx, String url, Sink page) {
+        if (isTest(ctx)) { page.send("upderr", "test"); return; }
         new Thread(() -> {
             File f = new File(ctx.getCacheDir(), "update.apk");
             try {

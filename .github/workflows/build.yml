@@ -23,6 +23,8 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build APK
+        env:
+          MASARIF_TEST: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
         run: |
           gradle assembleFullDebug assembleLiteDebug --no-daemon
           cp app/build/outputs/apk/full/debug/app-full-debug.apk masarif.apk
@@ -30,7 +32,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: masarif-apk
+          name: ${{ github.ref == 'refs/heads/main' && 'masarif-apk' || 'masarif-test-apk' }}
           path: |
             masarif.apk
             masarif-lite.apk
