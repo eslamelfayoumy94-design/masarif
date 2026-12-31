@@ -72,11 +72,19 @@ public class Updater {
     /** {ok, cur, ver, notes, url, newer} for this edition, or {ok:false, err}. Runs on the calling thread. */
     static boolean isTest(Context ctx) { return ctx.getPackageName().endsWith(".test"); }
 
+    /** The real app reads the latest release; the test app reads its branch's pre-release. */
+    static String api(Context ctx) {
+        if (!isTest(ctx)) return API;
+        String ch = "";
+        try { ch = ctx.getString(R.string.test_channel); } catch (Exception ignored) { }
+        if (ch == null || ch.isEmpty()) ch = "test";
+        return "https://api.github.com/repos/eslamelfayoumy94-design/masarif/releases/tags/" + ch;
+    }
+
     static JSONObject check(Context ctx, boolean lite) {
         JSONObject r = new JSONObject();
-        if (isTest(ctx)) { try { r.put("ok", false).put("test", true); } catch (Exception ignored) { } return r; }
         try {
-            JSONObject rel = new JSONObject(get(API));
+            JSONObject rel = new JSONObject(get(api(ctx)));
             String body = rel.optString("body", ""), ver = "", notes = "";
             int at = body.indexOf("notes:");
             for (String line : body.split("\n")) {
@@ -109,7 +117,6 @@ public class Updater {
 
     /** Daily background check: one notification per new version, unless turned off in settings. */
     static void bgCheck(Context ctx, BroadcastReceiver.PendingResult done) {
-        if (isTest(ctx)) { if (done != null) done.finish(); return; }
         new Thread(() -> {
             try {
                 SharedPreferences prefs = ctx.getSharedPreferences("masarif", Context.MODE_PRIVATE);
@@ -131,7 +138,7 @@ public class Updater {
                 android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26
                         ? new android.app.Notification.Builder(ctx, CH) : new android.app.Notification.Builder(ctx);
                 String text = "نسخة " + ver + " جاهزة. افتح التطبيق ودوس «حدّث دلوقتي».";
-                nb.setSmallIcon(R.drawable.ic_stat).setContentTitle("مصاريفي · في تحديث جديد").setContentText(text)
+                nb.setSmallIcon(R.drawable.ic_stat).setContentTitle(isTest(ctx) ? "مصاريفي تجريبي · في تحديث تجريبي" : "مصاريفي · في تحديث جديد").setContentText(text)
                         .setStyle(new android.app.Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true);
                 nm.notify(7300, nb.build());
                 prefs.edit().putString("updNotified", ver).apply();
@@ -142,7 +149,6 @@ public class Updater {
 
     /** Downloads the APK (progress 0-100 to the page as "updprog") then opens the system installer. */
     static void install(Context ctx, String url, Sink page) {
-        if (isTest(ctx)) { page.send("upderr", "test"); return; }
         new Thread(() -> {
             File f = new File(ctx.getCacheDir(), "update.apk");
             try {

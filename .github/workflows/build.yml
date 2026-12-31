@@ -22,6 +22,9 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Test channel
+        run: echo "MASARIF_CHANNEL=test-${GITHUB_REF_NAME//\//-}" >> $GITHUB_ENV
+
       - name: Build APK
         env:
           MASARIF_TEST: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
@@ -113,3 +116,37 @@ jobs:
             out/latest.json
           fail_on_unmatched_files: false
           make_latest: true
+
+  # Branch builds: publish the test app to the branch's own pre-release (tag test-<branch>),
+  # so the test app can update itself from its settings. Never touches the real app's latest release.
+  test-release:
+    needs: [build]
+    if: ${{ needs.build.result == 'success' && github.ref != 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: masarif-test-apk
+          path: out
+
+      - name: Release notes
+        env:
+          MASARIF_TEST: '1'
+        run: |
+          echo "MASARIF_CHANNEL=test-${GITHUB_REF_NAME//\//-}" >> $GITHUB_ENV
+          python3 desktop/release_body.py > body.md && cat body.md
+
+      - name: Publish test app
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.MASARIF_CHANNEL }}
+          name: "مصاريفي تجريبي · ${{ github.ref_name }}"
+          body_path: body.md
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: |
+            out/masarif.apk
+            out/masarif-lite.apk

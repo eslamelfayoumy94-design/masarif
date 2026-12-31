@@ -34,38 +34,62 @@ Talk to the person in **Egyptian Arabic**, right to left, unless they ask otherw
 - Every other branch is admin-only.
 - Force pushes and branch deletion are blocked.
 
-## Workflow for every change
+## Workflow for every change (always in this order)
 
-1. **Sync first.** `git fetch origin && git checkout partner/dev && git merge origin/main`
-   (Eslam's sessions use an `eslam/...` branch or push directly as admin.)
+Every change is made on a branch first. Know which branch you work on before you touch anything:
+
+| Account | Branch |
+|---|---|
+| Eslam's Claude | `eslam/<short-change-name>`, a new branch from `main` for each change |
+| The partner's Claude | `partner/dev` (or another `partner/<name>` branch) |
+
+1. **Sync first.** Fetch, check out your branch, and merge `origin/main` into it.
+   Say in your first reply which branch you are on.
 2. **Propose before building.** For any visible change, describe it and show a mockup
    (render HTML to PNG and send it). Wait until the person says «نفذ».
 3. **Edit** `web/index.html`, then copy it: `cp web/index.html app/src/main/assets/index.html`.
-4. **Test.**
+   You may describe the in-progress change in `RELEASE_NOTES.md` (Arabic) so the test update
+   shows it, but **do not bump the version** on the branch.
+4. **Test locally.**
    - Syntax-check every `<script>` block, for example by extracting it and running
      `node -e "new Function(require('fs').readFileSync('s.js','utf8'))"`.
    - Open the page in headless Chrome (Playwright), go through the screens you changed,
      and confirm there are no console errors.
-   - Pushing the branch runs a test build ("Build APK"). On any branch other than `main` it builds
-     a **separate test app** («مصاريفي تجريبي», package `com.masarif.app.test`) as the run artifact
-     `masarif-test-apk`. It installs next to the real app, starts empty, has sync and in-app updates
-     turned off, and shows an orange "test version" bar. To test with real numbers, open a backup
-     from the real app inside it. Never ask anyone to install a branch build over the real app.
-5. **Push the branch** and tell the person what changed.
+5. **Push the branch: this publishes an update to the test app.**
+   - Any branch other than `main` builds the **separate test app** («مصاريفي تجريبي»,
+     package `com.masarif.app.test`). It installs next to the real app, starts empty,
+     has sync turned off, and shows an orange "test version" bar.
+   - The build publishes it to the branch's own **pre-release**, tag `test-<branch with / as ->`
+     (for example `test-partner-dev`, `test-eslam-forecast`). It is never marked latest, so the
+     real app never sees it.
+   - The test app **updates itself from its settings** (Settings → update), exactly like the real
+     app, from its own branch's pre-release. Its version is `<base version>.<run number>`.
+   - First install: send the person the direct link
+     `https://github.com/eslamelfayoumy94-design/masarif/releases/download/<tag>/masarif.apk`
+     (`masarif-lite.apk` if the full build is blocked). After that, updates come through settings.
+   - To test with real numbers, the person opens a backup from the real app inside the test app.
+   - Never ask anyone to install a branch build over the real app.
+6. **Wait for the person to test.** Fix and push again as needed; each push is a new test update.
+7. **Merge only when the person tells you to** (for example «ادمج», «نفذ الدمج», «نزّل الإصدار»),
+   after they have confirmed the final change on the test app. Then follow "Releasing" below.
+   The release reaches the real app, and users update it from the real app's settings.
 
-## Releasing (last step, right before merging)
+## Releasing (only after the person says to merge)
 
 1. Merge `origin/main` into the branch again (someone may have released meanwhile).
 2. Read the current `versionCode` and `versionName` in `app/build.gradle`. Bump the
-   second number of the name and add 1 to the code, for example after `10.27` / `161`:
-   `python3 tools/bump.py 10.28 162`
+   second number of the name and add 1 to the code, for example after `10.29` / `163`:
+   `python3 tools/bump.py 10.30 164`
 3. Write `RELEASE_NOTES.md` in Arabic (short, numbered list of what changed).
 4. Add the same entry at the top of `CHANGELOG.md`, with the date.
-5. Commit, push, open a PR into `main` with an Arabic description, and **squash-merge** it.
-6. The merge runs "Build APK" on `main`, which publishes release `v<run number>` as latest
+5. Commit and push the branch, then bring it into `main`:
+   - The partner: open a PR into `main` with an Arabic description and **squash-merge** it.
+   - Eslam's sessions (admin): fast-forward `main` to the branch and push.
+6. The push to `main` runs "Build APK", which publishes release `v<run number>` as latest
    (Android full + lite, Windows), and "Publish iPhone web app" (only when `web/**` changed).
 7. **Verify** when the run finishes: download `masarif.apk` from the latest release and run
-   `unzip -p masarif.apk assets/index.html | cmp - web/index.html`.
+   `unzip -p masarif.apk assets/index.html | cmp - web/index.html`, and check its package is
+   `com.masarif.app` (not `.test`).
    Use `gh api -H "Accept: application/octet-stream" repos/eslamelfayoumy94-design/masarif/releases/assets/<id>`
    to download assets.
 8. Send the person the version, what changed, and the three links:

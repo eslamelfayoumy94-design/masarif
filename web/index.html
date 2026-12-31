@@ -906,7 +906,7 @@ if(DESK)(()=>{
 function verGt(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false}
 const UPD={info:null,st:'',pct:0,err:'',manual:false};
 const updOn=()=>lsg('mm_upd_on','1')==='1';
-const updCan=()=>!MM_TEST&&(DESK||!!(window.Android&&window.Android.updCheck));
+const updCan=()=>DESK||!!(window.Android&&window.Android.updCheck);
 const updCur=()=>DESK?DESKV:(window.Android&&window.Android.appVersion?window.Android.appVersion():'');
 async function updCheck(manual){if(!updCan()||(DESK&&!DESKV))return;if(!manual){if(!updOn())return;const l=+lsg('mm_upd_chk','0')||0;if(Date.now()-l<6*36e5)return}
  lss('mm_upd_chk',String(Date.now()));UPD.manual=!!manual;
