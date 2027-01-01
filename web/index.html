@@ -2116,7 +2116,7 @@ function fbLoss(fin,Rd){if(!Rd)return null;const ys=(fin.meta&&fin.meta.years)||
  const ids=new Set((fin.tx||[]).map(x=>String(x.id))),tx=(Rd.tx||[]).filter(x=>!ids.has(String(x.id))&&!arch.has(String(x.id)));
  const ent=[];for(const f of ['accounts','gold']){const kp=new Set((((fin.meta||{})[f])||[]).map(x=>String(x.id)));for(const x of (Rd.meta&&Rd.meta[f])||[])if(!kp.has(String(x.id)))ent.push([f,x])}
  const n=(Rd.tx||[]).length;return tx.length>20||(n>=10&&tx.length>n*0.1)||ent.length?{tx,ent}:null}
-function fbLossList(L){const it=L.ent.map(([f,x])=>`<li>${f==='gold'?ft('lossGold'):ft('lossAcc')}: <b>${esc(f==='gold'?(fmt(+x.g||0)+' '+t('grams')+' '+(x.k||'')):an(x.id))}</b></li>`)
+function fbLossList(L){const it=L.ent.map(([f,x])=>`<li>${f==='gold'?ft('lossGold'):ft('lossAcc')}: <b>${f!=='gold'&&x.name?esc(x.name):esc(f==='gold'?(fmt(+x.g||0)+' '+t('grams')+' '+(x.k||'')):an(x.id))}</b></li>`)
  .concat(L.tx.slice().sort((a,b)=>String(b.d).localeCompare(String(a.d))).map(x=>`<li><span class="num">${esc(x.d||'')}</span> · ${esc(x.det||cn(x.cat||'')||'')} · <b class="num">${fmt(+x.a||0)}</b></li>`));
  return `<ul style="margin:6px 0 12px;padding-inline-start:18px;max-height:34vh;overflow:auto;font-size:13px;line-height:1.8">${it.slice(0,40).join('')}${it.length>40?`<li>${ft('more',{n:it.length-40})}</li>`:''}</ul>`}
 function fbRestoreItems(fin,L,Rd){const tx=fin.tx.concat(L.tx.map(x=>clone(x))),meta=clone(fin.meta);
