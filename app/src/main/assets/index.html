@@ -4260,9 +4260,10 @@ function doImport(txt){const fromGd=GD_PENDING;GD_PENDING=false;let d;if(typeof 
  if(!d||d.app!=='masarif'||!d.meta||!Array.isArray(d.tx))return toast(t('importBad'));
  ask(t('replaceQ'),async()=>{const old=Object.keys(S.months);const months={};
   const AIDS=new Set([...ACCS,...((d.meta.accounts||[]).map(a=>String(a.id)))]);
-  for(const x of d.tx){if(!x||typeof x.d!=='string'||!/^\d{4}-\d{2}/.test(x.d))continue;const tp=['exp','inc','trf','adj'].includes(x.t)?x.t:'exp';const a=+x.a;
+  for(const x of d.tx){if(!x||typeof x.d!=='string'||!/^\d{4}-\d{2}/.test(x.d))continue;const tp=['exp','inc','trf','adj','ins'].includes(x.t)?x.t:'exp';const a=+x.a;
    if(!isFinite(a)||(tp!=='adj'&&!(a>0)))continue; // only adjustments may be negative
-   const y={id:String(x.id||uid()),t:tp,a,acc:AIDS.has(String(x.acc))?String(x.acc):'cash',d:x.d.slice(0,10),cat:String(x.cat||''),det:String(x.det||'')};
+   // a restore keeps every field of the entry (spread months, salary month, occasion, installment links...), not only the basic ones
+   const y={...clone(x),id:String(x.id||uid()),t:tp,a,acc:AIDS.has(String(x.acc))?String(x.acc):'cash',d:x.d.slice(0,10),cat:String(x.cat||''),det:String(x.det||'')};
    if(tp==='trf')y.to=AIDS.has(String(x.to))?String(x.to):'debit';['gm','gp','sms','who'].forEach(f=>{if(x[f])y[f]=String(x[f])});if(x.note)y.note=String(x.note);if(x.who)y.who=String(x.who);if(+x.usd>0)y.usd=+x.usd;(months[mkey(y.d)]=months[mkey(y.d)]||[]).push(y)}
   S={meta:fixMeta(d.meta),months};migrate();migrate3();cacheLocal();render();
   if(mode==='cloud'){setSync('loading');try{await metaRef.set(clone(S.meta));for(const k of Object.keys(months))await metaRef.collection('months').doc(k).set({tx:months[k]});for(const k of old)if(!months[k])await metaRef.collection('months').doc(k).delete();setSync('cloud')}catch(e){setSync('offline')}}
