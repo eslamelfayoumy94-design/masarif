@@ -24,8 +24,9 @@ android {
         if (testApp) {
             // every test build is newer than the one before it, so it can update itself in place
             applicationIdSuffix '.test'
-            versionName "${versionName}.${runNo}"
-            versionCode 100000 + runNo
+            // setter form on purpose: tools/bump.py must not rewrite these two lines
+            setVersionName("${versionName}.${runNo}")
+            setVersionCode(100000 + runNo)
             manifestPlaceholders = [appLabel: 'مصاريفي تجريبي']
         }
     }
