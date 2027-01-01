@@ -28,7 +28,9 @@ Talk to the person in **Egyptian Arabic**, right to left, unless they ask otherw
 ## Branches and rules (enforced on GitHub by rulesets)
 
 - `main` — releases are built from it. Changes reach it **only through a pull request**.
-  No approval is required: the author merges their own PR.
+  No approval is required: the author merges their own PR. The PR cannot be merged until the
+  test build has finished: the checks `build` and `test-release` must pass on its last commit.
+  So push the branch, wait for the test update to be published, test it, then merge.
 - `partner/AbdAlrahman` — the partner's branch (AbdAlrahman). Any `partner/**` branch is the only kind the partner can push to.
 - `backup/before-collab-10.27` — frozen backup of release 10.27. Never touch it.
 - Every other branch is admin-only.
