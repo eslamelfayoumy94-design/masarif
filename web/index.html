@@ -468,6 +468,7 @@ header.top #eye{margin-inline-start:auto}
 .gsrc small{color:var(--mute);font-size:11px;font-weight:500}
 
 .bcneg{margin:8px 0 4px;padding:8px 12px;border-radius:12px;background:#FEF3C7;color:#92400E;font-size:13px;line-height:1.55}
+html .bcneg button.lnk{display:block;margin-top:6px;color:#92400E;font-size:14px;font-weight:800}
 
 .mokay{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:14px;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;font-size:13.5px;line-height:1.6}.mokay svg{flex:none;color:#059669;margin-top:2px}
 
@@ -1294,7 +1295,7 @@ function vMonthStart(){const k=msM||mkey(today()),D=msData(k),PL=mlabel(D.p).spl
   <div class="hst"><div><span>${t('msInAcc').replace('{m}',PL)}</span><b>${money(D.liq)}</b></div><div><span>${D.salEst?t('msSalEst'):t('msSal')}</span><b>${money(D.sal)}</b></div><div><span>${t('msOb')}</span><b>${money(-D.obT)}</b></div></div>
   <div class="msfree"><span>${t('msFree')}</span><b>${money(D.free)}</b>${D.tbk?`<small>${t('msVsBud').replace('{b}',fmt(D.tbk))} · ${D.free>=D.tbk?`<span class="ok">${t('msCovers')}</span>`:`<span class="bad">${t('msShort').replace('{a}',fmt(D.tbk-D.free))}</span>`}</small>`:''}</div></div>
  ${sec('card',t('msObT').replace('{m}',KL),D.ob.length?D.ob.map(o=>`<div class="mr"><span class="msq" style="--c:${o.c}">${svgI(o.ic,18)}</span><span class="d"><b>${esc(o.n)}</b>${o.d||o.paid?`<span class="ms">${o.d?esc(dlabel(o.d)):''}${o.paid?` · <span class="pos">${t('msPaid')}</span>`:''}</span>`:''}</span><b class="num mv">${money(-o.a)}</b></div>`).join('')+kv(t('total'),money(-D.obT)):`<p class="note">—</p>`)}
- ${sec('bank',t('msAccT').replace('{m}',PL),`<div class="bcst ${BC?'ok':''}">${BC?'✓ '+t('bcOk').replace('{d}',esc(dlabel(BC.d))):t('bcCalc')}${D.p<mkey(today())||D.p===bcTarget()?` <button class="lnk" data-act="bcopen" data-k="${D.p}">${BC?t('bcRedo'):D.p===bcTarget()?t('bcOpen'):t('bcFix')}</button>`:''}</div>${(()=>{const ng=[...D.liqA,...D.savA].filter(a=>(D.E[a.id]||0)<-0.5);return ng.length?`<div class="bcneg">⚠ ${t('bcNeg').replace('{a}',ng.map(a=>an(a.id)).join('، '))} <button class="lnk" data-act="bcopen" data-k="${D.p}">${t('bcFix')}</button></div>`:''})()}<div class="msacc">${[...D.liqA,...D.savA].map(a=>{const v=D.E[a.id]||0,ch=v-(D.B0[a.id]||0);return `<button class="msa" data-accsheet="${a.id}">${aChip(a.id)}<span class="d"><b>${an(a.id)}</b><small>${t('msChange')}: ${ar(ch)}</small></span><b class="num ${v<-0.5?'over-t':''}">${v<-0.5?'⚠ ':''}${money(v)}</b></button>`}).join('')}</div>${kv(t('msLiqTot'),money(D.liq))}`)}
+ ${sec('bank',t('msAccT').replace('{m}',PL),`<div class="bcst ${BC?'ok':''}">${BC?'✓ '+t('bcOk').replace('{d}',esc(dlabel(BC.d))):t('bcCalc')}${D.p<mkey(today())||D.p===bcTarget()?` <button class="lnk" data-act="bcopen" data-fix="1" data-k="${D.p}">${BC?t('bcRedo'):D.p===bcTarget()?t('bcOpen'):t('bcFix')}</button>`:''}</div>${(()=>{const ng=[...D.liqA,...D.savA].filter(a=>(D.E[a.id]||0)<-0.5);return ng.length?`<div class="bcneg">⚠ ${t('bcNeg').replace('{a}',ng.map(a=>an(a.id)).join('، '))} <button class="lnk" data-act="bcopen" data-fix="1" data-k="${D.p}">${D.p<mkey(today())?t('bcFixT').replace('{m}',PL):t('bcFix')}</button></div>`:''})()}<div class="msacc">${[...D.liqA,...D.savA].map(a=>{const v=D.E[a.id]||0,ch=v-(D.B0[a.id]||0);return `<button class="msa" data-accsheet="${a.id}">${aChip(a.id)}<span class="d"><b>${an(a.id)}</b><small>${t('msChange')}: ${ar(ch)}</small></span><b class="num ${v<-0.5?'over-t':''}">${v<-0.5?'⚠ ':''}${money(v)}</b></button>`}).join('')}</div>${kv(t('msLiqTot'),money(D.liq))}`)}
  ${sec('wallet',t('msSalT').replace('{m}',PL),D.M.inc?`${kv(t('msSalIn'),money(D.M.inc),'#0D8A68')}${kv(t('salCash'),money(-D.M.cash),'#E53935')}${kv(t('salPaid'),money(-D.M.paid),'#5B4BD6')}${D.M.due?kv(t('salDue').replace('{d}',''),money(-D.M.due),'#E53935'):''}
   <div class="kv msleft"><span>${t('salLeft')}</span><b class="num">${money(D.M.left-D.M.due)}</b></div>
   <div class="mssave"><span>${t('msSaved')}</span><div>${Object.entries(D.M.svBy).map(([g,v])=>`<span class="chip">${g==='gam'?t('gam1'):an(g)} <b class="num">${fmt(v)}</b></span>`).join('')}<span class="chip">${t('msInAccS')} <b class="num">${fmt(D.M.left-D.M.due-D.M.saved)}</b></span></div></div>`:`<p class="note">${t('msNoSal')}</p>`)}
@@ -1337,10 +1338,11 @@ Object.assign(ICN,{ok:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'
 function bcTarget(){const td=today(),d=+td.slice(8),k=mkey(td);if(d>=28)return k;if(d<=3)return shift(k,-1);return null}
 const bcAccs=()=>S.meta.accounts.filter(a=>!a.hidden&&!['gam3ya','gold','savings'].includes(atype(a)));
 function bcPast(k){return k!==bcTarget()&&k<mkey(today())}
-function bcSheet(k){k=k||bcTarget()||mkey(today());const past=bcPast(k),C=(S.meta.bconf||{})[k];let b=past?balUpTo(mEnd(k),true):balances();if(past&&C){const o=snapAt(k);if(o)b=Object.assign({},b,o)}const BB=past?{}:(S.meta.bankBal||{});
+// fix=true: correct a finished month's closing balances even on days 1-3, when bcTarget() still points at it
+function bcSheet(k,fix){k=k||bcTarget()||mkey(today());const past=fix||bcPast(k),C=(S.meta.bconf||{})[k];let b=past?balUpTo(mEnd(k),true):balances();if(past&&C){const o=snapAt(k);if(o)b=Object.assign({},b,o)}const BB=past?{}:(S.meta.bankBal||{});
  openSheet((past?t('bcFixT'):t('bcT')).replace('{m}',mlabel(k)),`<p class="note" style="margin-top:0">${past?t('bcFixN').replace('{m}',mlabel(k)):t('bcN')}</p><div class="bcl">${bcAccs().map(a=>{const cr=atype(a)==='credit',v=Math.round((b[a.id]||0)*100)/100,shown=cr?Math.max(0,-v):v,bb=BB[a.id];
   return `<div class="bcr" data-bcacc="${esc(a.id)}" data-cr="${cr?1:0}" data-app="${shown}">${aChip(a.id)}<div class="d"><b>${an(a.id)}</b><small>${cr?t('bcDebt'):t('bcApp')}: <span class="num">${fmt(shown)}</span>${bb&&bb.d?` · <button class="lnk" data-bcuse="${esc(a.id)}" data-v="${cr?Math.max(0,-bb.bal):bb.bal}">${t('bcSms')} ${fmt(cr?Math.max(0,-bb.bal):bb.bal)}</button>`:''}</small><small class="bcd" id="bcd_${esc(a.id)}"></small></div><input class="in num" id="bc_${esc(a.id)}" inputmode="decimal" style="direction:ltr" value="${shown}"></div>`}).join('')}</div>
- <div class="btns"><button class="btn acc" data-act="bcsave" data-k="${k}">${past?t('bcFixSave'):t('bcSave')}</button></div>`);bcDiffs()}
+ <div class="btns"><button class="btn acc" data-act="bcsave" ${past?'data-fix="1"':''} data-k="${k}">${past?t('bcFixSave'):t('bcSave')}</button></div>`);bcDiffs()}
 // ---------- balance reconciliation page: real balance vs app balance per account, settle each difference by adjustment or by a real entry
 let recV={};
 function recRows(){const b=balances(),BB=S.meta.bankBal||{};return bcAccs().map(a=>{const cr=atype(a)==='credit',app=Math.round((b[a.id]||0)*100)/100,shown=cr?Math.max(0,-app):app,raw=recV[a.id],v=raw==null||raw===''?null:calc(String(raw));
@@ -1368,7 +1370,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
    saveMeta();render();offerUndo(pr,d.rcok?t('bcDone')+(R.length?' · '+t('bcFixed').replace('{n}',R.length):''):t('recAdjDone'))};
   if(d.rcall&&!R.length)return toast(t('recNone'));if(R.length)ask(t('recAsk').replace('{n}',R.length),go);else go();return}});
 function bcDiffs(){for(const r of document.querySelectorAll('[data-bcacc]')){const id=r.dataset.bcacc,inp=$('#bc_'+id),el=$('#bcd_'+id);if(!inp||!el)continue;const v=calc(inp.value),df=Math.round((v-(+r.dataset.app))*100)/100;const cr=r.dataset.cr==='1',bad=cr?df>0:df<0;el.innerHTML=isFinite(v)&&Math.abs(df)>=0.01?`${t('bcDiff')}: <b class="${bad?'over-t':'pos'}">${df>0?'+':''}${fmt(df)}</b>`:''}}
-function bcSave(k){if(bcPast(k)){const sn={};for(const r of document.querySelectorAll('[data-bcacc]')){const id=r.dataset.bcacc,cr=r.dataset.cr==='1',inp=$('#bc_'+id);if(!inp)continue;const v=calc(inp.value);if(!isFinite(v))continue;sn[id]=Math.round((cr?-Math.abs(v):v)*100)/100}
+function bcSave(k,fix){if(fix||bcPast(k)){const sn={};for(const r of document.querySelectorAll('[data-bcacc]')){const id=r.dataset.bcacc,cr=r.dataset.cr==='1',inp=$('#bc_'+id);if(!inp)continue;const v=calc(inp.value);if(!isFinite(v))continue;sn[id]=Math.round((cr?-Math.abs(v):v)*100)/100}
   const pr=snap();(S.meta.bconf=S.meta.bconf||{})[k]={d:mEnd(k),b:sn,fix:1};saveMeta();closeSheet();render();offerUndo(pr,t('bcFixDone'));return}
  const d=today(),mk=mkey(d),sn2={},b=balances();let n=0;
  for(const r of document.querySelectorAll('[data-bcacc]')){const id=r.dataset.bcacc,cr=r.dataset.cr==='1',inp=$('#bc_'+id);if(!inp)continue;let v=calc(inp.value);if(!isFinite(v))continue;const bal=cr?-Math.abs(v):v,df=Math.round((bal-(b[id]||0))*100)/100;
@@ -5052,8 +5054,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(act==='addcard')return accForm(null,'credit');
  if(act==='addgroup'){simpleForm(t('addGroup'),[{k:'n',l:t('name2'),req:1}],v=>{const id='g_'+uid();S.meta.groups.push({id,name:v.n.slice(0,30),b:0,subs:[]});bOpen.add(id);cOpen=id});return}
  if(act==='bell'){bellSheet();return}
- if(act==='bcopen'){if(!d.k||!bcPast(d.k)){closeSheet();view='more';sub='rec';render();scrollTo(0,0);return}bcSheet(d.k);return}
- if(act==='bcsave'){bcSave(d.k);return}
+ if(act==='bcopen'){const fx=!!d.fix&&!!d.k&&d.k<mkey(today());if(!d.k||!(fx||bcPast(d.k))){closeSheet();view='more';sub='rec';render();scrollTo(0,0);return}bcSheet(d.k,fx);return}
+ if(act==='bcsave'){bcSave(d.k,!!d.fix);return}
  if(act==='hlay'){try{const O=JSON.parse(lsg('mm_sgopen','{}'));O.sgPers=true;lss('mm_sgopen',JSON.stringify(O))}catch(e){}view='more';sub='settings';render();setTimeout(()=>{const c=document.querySelector('[data-sk="homeLayout"]');if(c)c.scrollIntoView({block:'start'})},120);return}
  if(act==='hsearch'){view='hist';render();setTimeout(()=>{const q=$('#q');if(q){q.focus();q.scrollIntoView({block:'center'})}},80);return}
  if(act==='fcinfo'){closeSheet();view='more';sub='fc';render();return}
