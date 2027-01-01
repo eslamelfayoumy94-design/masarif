@@ -1273,12 +1273,14 @@ function balUpTo(d,noSnap){{const Y=yrs()[yOf(d)],k=String(d).slice(0,7);if(Y&&Y
 const mEnd=k=>{const [y,m]=k.split('-').map(Number);return k+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0')};
 // Obligations of month k. An obligation paid during k keeps its value and counts (the month starts from last month's
 // closing balance). What was paid before k already left that balance: it is listed (prev) but not counted again (cnt).
-function msOblig(k){const e=mEnd(shift(k,-1)),T=allTx(),ob=[],sm=X=>X.reduce((q,x)=>q+(+x.a||0),0);
+function msOblig(k,E){const e=mEnd(shift(k,-1)),T=allTx(),ob=[],sm=X=>X.reduce((q,x)=>q+(+x.a||0),0);
  const put=o=>{const prev=Math.min(o.a,o.prev||0);o.cnt=o.a-prev;if(prev&&o.cnt<1){o.cnt=0;o.before=1}ob.push(o)};
  for(const c of credits()){const B=[closeDate(c,shift(k,-1)),closeDate(c,k)].map(C=>billOf(c,C)).find(B=>mkey(B.due)===k);if(!B)continue;
   const P=T.filter(x=>x.t==='trf'&&x.to===c.id&&!x.nob&&x.d>B.prevC),inC=P.filter(x=>x.d<=B.C),early=sm(inC.filter(x=>x.d>e));
   let pre=sm(inC.filter(x=>x.d<=e));if(pre>0){const B0=billOf(c,B.prevC);pre=Math.max(0,pre-B0.purch-B0.instT);if(pre<1)pre=0}
-  const a=B.total+early+pre;if(a>0)put({ic:'card',c:'#7565EA',n:t('msObCard').replace('{a}',an(c.id)),d:B.due,a,prev:pre+Math.min(B.total,sm(P.filter(x=>x.d>B.C&&x.d<=e))),paid:B.remaining<1})}
+  // paid more than the bill: the part that cleared debt already on the card when the month started is an obligation too
+  const old=sm(P.filter(x=>x.d>B.C&&x.d<=e)),over=sm(P.filter(x=>x.d>B.C&&x.d>e&&x.d<=mEnd(k)))-Math.max(0,B.total-old),xt=Math.max(0,Math.min(over,-(E[c.id]||0)-Math.max(0,B.purch-old)-early)),ex=xt<1?0:xt;
+  const a=B.total+early+pre+ex;if(a>0)put({ic:'card',c:'#7565EA',n:t('msObCard').replace('{a}',an(c.id)),d:B.due,a,prev:pre+Math.min(B.total,old),paid:B.remaining<1})}
  for(const g of gams()){const gi=gInfo(g);if(!gi.payMon(k))continue;const a=+g.monthly||0,paid=gi.paid.has(k);put({ic:'users',c:'#0D8A68',n:an(g.id),d:'',a,paid,prev:paid&&!T.some(x=>x.t==='trf'&&x.to===g.id&&x.gm===k&&x.d>e)?a:0})}
  for(const r of S.meta.recurring||[]){if(r.t!=='exp'||r.sub)continue;const x=T.find(y=>y.id==='r_'+r.id+'_'+k);if(!x&&(r.off||(r.next&&r.next>k)))continue;
   const a=x?+x.a||0:r.a;put({ic:'repeat',c:'#F07838',n:r.det||cn(r.cat),d:ruleDate(r,k),a,paid:!!x,prev:x&&x.d<=e?a:0})}
@@ -1296,7 +1298,7 @@ function msData(k){const p=shift(k,-1),pp=shift(k,-2),E=balUpTo(mEnd(p)),B0=balU
  const oob=Object.entries(gs).filter(([id])=>!G.some(x=>x.id===id)).reduce((a,[,v])=>a+v,0);
  const salNow=(S.months[k]||[]).filter(x=>x.t==='inc'&&x.cat==='Salary').reduce((a,x)=>a+x.a,0),salPrev=(S.months[p]||[]).filter(x=>x.t==='inc'&&x.cat==='Salary').reduce((a,x)=>a+x.a,0);
  const sal=salNow||salPrev,salEst=!salNow;
- const ob=msOblig(k);
+ const ob=msOblig(k,E);
  const obT=ob.reduce((a,x)=>a+x.cnt,0),tbk=(S.meta.groups||[]).reduce((s0,g)=>s0+gBud(g,k),0);
  return {k,p,E,B0,liqA,savA,liq,M,G,tb,used,oob,sal,salEst,ob,obT,start:liq+sal,free:liq+sal-obT,tbk}}
 function vMonthStart(){const k=msM||mkey(today()),D=msData(k),PL=mlabel(D.p).split(' ')[0],KL=mlabel(k).split(' ')[0];
