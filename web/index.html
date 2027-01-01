@@ -860,6 +860,8 @@ html[data-dense] body{zoom:.93}html[data-dense] :where(.card){padding:13px;margi
 {
 const GENERIC=true;
 const MM_TEST=(()=>{try{return !!(window.Android&&Android.isTest&&Android.isTest())}catch(e){return false}})();
+// The test app never syncs with a linked Drive file: opening the real app's backup there must not write back to it.
+if(MM_TEST)try{Android.stopAuto()}catch(e){}
 if(MM_TEST)setTimeout(()=>{try{const d=document.createElement('div');d.id='mmTest';d.textContent=t('testBar');document.body.prepend(d)}catch(e){}},0);
 const DESK=!!(window.__TAURI__&&window.__TAURI__.core);
 const deskW=()=>innerWidth>=1024;
@@ -1915,7 +1917,7 @@ function sVal(v,path){if(v===SDEL||(isO(v)&&v.__del))return t('syncDeleted');if(
 function syncApply(fin,note){SY.applying=true;try{const months={};for(const x of sDedupe(fin.tx||[])){if(!x||typeof x.d!=='string')continue;(months[mkey(x.d)]=months[mkey(x.d)]||[]).push(x)}
   const D={meta:fixMeta(fin.meta),months};yEnforce(D);S=D;try{localStorage.setItem('mm_data',JSON.stringify(S))}catch(e){}}finally{SY.applying=false}
  const out=curData();setBase(out);syncWrite(out);SY.last=Date.now();lss('mm_sync_last',String(SY.last));SY.err='';render();if(note)toast(note)}
-function syncWrite(d){try{window.Android.autoBackup(JSON.stringify({app:'masarif',v:1,exported:today(),dev:myDev(),at:Date.now(),meta:d.meta,tx:d.tx}))}catch(e){}}
+function syncWrite(d){if(MM_TEST)return;try{window.Android.autoBackup(JSON.stringify({app:'masarif',v:1,exported:today(),dev:myDev(),at:Date.now(),meta:d.meta,tx:d.tx}))}catch(e){}}
 function syncNow(){if(ARV)return;try{if(fbOn()){if(window.Android&&window.Android.autoBackup&&gdInfo().name&&Date.now()-(+lsg('mm_fb_dbk','0'))>216e5){lss('mm_fb_dbk',String(Date.now()));syncWrite(curData())}return}}catch(e){}if(!(window.Android&&window.Android.readBackup&&window.Android.autoBackup))return;if(!gdInfo().name)return;if(SY.busy){const sh=$('#sheet');if(sh&&sh.classList.contains('open')&&$('#sc_go'))return;if(Date.now()-SY.busyAt<20000&&!$('#sc_go'))return;SY.busy=false;SY.tok=(SY.tok||0)+1}SY.req=Date.now();clearTimeout(SY.wt);SY.wt=setTimeout(()=>{if(SY.req){SY.req=0;SY.err=t('syncNoRead');syncLbl()}},25000);try{window.Android.readBackup()}catch(e){}}
 function syncSoon(){clearTimeout(SY.tm);SY.tm=setTimeout(syncNow,3000)}
 function driveCheck(txt){SY.req=0;clearTimeout(SY.wt);try{if(fbOn()){syncLbl();return}}catch(e){}let R0;try{R0=JSON.parse(txt)}catch(e){SY.err=t('syncBad');syncLbl();return}
@@ -1941,7 +1943,7 @@ function driveCheck(txt){SY.req=0;clearTimeout(SY.wt);try{if(fbOn()){syncLbl();r
 function syncLbl(){const e=$('#sync');if(!e)return;try{if(fbLbl())return}catch(x){}if(!(window.Android&&window.Android.readBackup&&gdInfo().name))return;
  if(!SY.last)SY.last=+lsg('mm_sync_last','0')||0;e.textContent=SY.err?'⚠ '+SY.err:SY.last?t('syncOkL').replace('{t}',new Date(SY.last).toLocaleTimeString(L==='ar'?'ar-EG':'en-GB',{hour:'2-digit',minute:'2-digit'})):t('syncOn')}
 
-const gdInfo=()=>{try{return JSON.parse(window.Android.backupInfo())||{}}catch(e){return {}}};
+const gdInfo=()=>{if(MM_TEST)return {};try{return JSON.parse(window.Android.backupInfo())||{}}catch(e){return {}}};
 // ---------- account sync (Firebase) ----------
 // Every device keeps working on its own copy (mm_data). The cloud holds the same data split in small
 // pieces: one piece per meta field (m.<field>), one per month of transactions (t.YYYY-MM) and one per
@@ -3825,7 +3827,7 @@ function arcFileOk(){return !!(window.Android&&window.Android.archInfo)}
 async function arcFileData(){const out={app:'masarif-archive',v:1,at:Date.now(),years:{}};let ks=[];try{ks=await YDB.keys()}catch(e){}
  const ys=new Set([...ks.filter(k=>/^y\d{4}$/.test(k)).map(k=>k.slice(1)),...Object.keys(ARC).filter(k=>/^\d{4}$/.test(k))]);
  for(const y of ys){const r=await arcGetA(y);if(r)out.years[y]=r}return JSON.stringify(out)}
-async function arcFileSave(link){if(!arcFileOk())return;const data=await arcFileData();try{if(link||!arcInfo().name)window.Android.archLink('masarif-archive.json',data);else window.Android.archWrite(data)}catch(e){}}
+async function arcFileSave(link){if(!arcFileOk())return;const data=await arcFileData();try{if(link||!arcInfo().name)window.Android.archLink('masarif-archive.json',data);else if(!MM_TEST)window.Android.archWrite(data)}catch(e){}}
 let ARCWAIT=null;
 async function arcFileGot(txt){let d;try{d=JSON.parse(txt)}catch(e){toast(t('arcBad'));return}if(!d||d.app!=='masarif-archive'||!d.years){toast(t('arcBad'));return}
  for(const [y,r] of Object.entries(d.years)){if(!ARC[y]){let have=null;try{have=await YDB.get('y'+y)}catch(e){}if(!have)await arcPut(y,r);else ARC[y]=have}}
@@ -4261,7 +4263,7 @@ function doImport(txt){const fromGd=GD_PENDING;GD_PENDING=false;let d;if(typeof 
    if(tp==='trf')y.to=AIDS.has(String(x.to))?String(x.to):'debit';['gm','gp','sms','who'].forEach(f=>{if(x[f])y[f]=String(x[f])});if(x.note)y.note=String(x.note);if(x.who)y.who=String(x.who);if(+x.usd>0)y.usd=+x.usd;(months[mkey(y.d)]=months[mkey(y.d)]||[]).push(y)}
   S={meta:fixMeta(d.meta),months};migrate();migrate3();cacheLocal();render();
   if(mode==='cloud'){setSync('loading');try{await metaRef.set(clone(S.meta));for(const k of Object.keys(months))await metaRef.collection('months').doc(k).set({tx:months[k]});for(const k of old)if(!months[k])await metaRef.collection('months').doc(k).delete();setSync('cloud')}catch(e){setSync('offline')}}
-  if(fromGd){if(window.Android.adoptOpened)window.Android.adoptOpened();setBase(curData())}else setBase(null);runRecurring();toast(t('importOk'));view='home';curM=latestMonth();render()},true)}
+  if(fromGd){if(!MM_TEST&&window.Android.adoptOpened)window.Android.adoptOpened();setBase(curData())}else setBase(null);runRecurring();toast(t('importOk'));view='home';curM=latestMonth();render()},true)}
 async function webSave(fn,data,mime){try{const blob=new Blob([data],{type:mime||'text/plain'});const f=new File([blob],fn,{type:blob.type});
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:fn});return true}catch(e){if(e&&e.name==='AbortError')return true}}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return true}catch(e){return false}}
