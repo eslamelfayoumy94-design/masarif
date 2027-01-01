@@ -17,8 +17,8 @@ android {
         applicationId "com.masarif.app"
         minSdk 24
         targetSdk 34
-        versionCode 165
-        versionName "10.31"
+        versionCode 166
+        versionName "10.32"
         manifestPlaceholders = [appLabel: '@string/app_name']
         resValue 'string', 'test_channel', testChannel
         if (testApp) {
